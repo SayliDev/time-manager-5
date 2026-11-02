@@ -32,7 +32,7 @@ CASES = [
          protected="id_departement", wrapped_delete=True),
     dict(module="contrat", table="contract", pk="id_contract",
          create=dict(start_date=DAY, id_user=4),
-         defaults=dict(contract_type=None, end_date=None),
+         defaults=dict(contract_type=None, end_date=None, weekly_hours=35),
          nullable="end_date", change="contract_type",
          protected="id_contract", wrapped_delete=True),
     dict(module="team", table="team", pk="id_team",
@@ -88,12 +88,17 @@ def assert_table(query, keyword, table):
 
 def assert_public_projection(query):
     # Contrôle la projection SQL réellement demandée, pas seulement le mock.
+    expected_fields = PUBLIC_USER_FIELDS
     if " returning " in query:
         projection = query.rsplit(" returning ", 1)[1]
     else:
-        projection = query.split("select ", 1)[1].split(" from ", 1)[0]
-    fields = {part.strip().strip('"') for part in projection.split(",")}
-    assert fields == PUBLIC_USER_FIELDS
+        projection = query.split("select ", 1)[1].rsplit(" from ", 1)[0]
+        expected_fields = PUBLIC_USER_FIELDS | {"contract_weekly_hours"}
+    fields = {
+        part.strip().rsplit(" as ", 1)[-1].removeprefix("users.").strip('"')
+        for part in projection.split(",", len(PUBLIC_USER_FIELDS))
+    }
+    assert fields == expected_fields
 
 
 @pytest.mark.parametrize("rows", [[], [{"example": "row1"}, {"example": "row2"}]],
@@ -105,7 +110,7 @@ def test_get_all(crud, case, db, sql_text, check_context, rows):
     query = sql_text(db)
     assert_table(query, "from", case["table"])
     assert "order by " + case["pk"] in query
-    if case["module"] == "users_repositories":
+    if case["module"] == "users_repository":
         assert_public_projection(query)
     check_context(db)
 
@@ -120,19 +125,22 @@ def test_get_by_id(crud, case, db, sql_text, check_context, exists):
     query = sql_text(db)
     assert_table(query, "from", case["table"])
     assert "where " + case["pk"] + " = %s" in query
-    if case["module"] == "users_repositories":
+    if case["module"] == "users_repository":
         assert_public_projection(query)
     check_context(db)
 
 
 def test_create_values_defaults_and_return(crud, case, db, sql_text, check_context):
     expected = {case["pk"]: 42, **case["create"], **case["defaults"]}
-    if case["module"] == "users_repositories":
+    is_user = case["module"] == "users_repository"
+    if is_user:
         expected.pop("password_hash")
-    db.cursor.fetchone.return_value = expected
+    db.cursor.fetchone.return_value = expected.copy()
+    if is_user:
+        expected["contract_weekly_hours"] = 35
     assert crud.create(**case["create"]) == expected
-    db.cursor.execute.assert_called_once()
-    query = sql_text(db)
+    assert db.cursor.execute.call_count == (2 if is_user else 1)
+    query = sql_text(db, 0)
     assert_table(query, "into", case["table"])
     match = re.search(
     r'insert\s+into\s+[\w."]+\s*\((.*?)\)\s*values\s*\((.*?)\)',
@@ -142,13 +150,18 @@ def test_create_values_defaults_and_return(crud, case, db, sql_text, check_conte
     assert match is not None, f"INSERT non reconnu : {query}"
     columns = [name.strip() for name in match[1].split(",")]
     placeholders = [item.strip() for item in match[2].split(",")]
-    params = db.cursor.execute.call_args.args[1]
+    params = db.cursor.execute.call_args_list[0].args[1]
     assert len(columns) == len(params)
     assert placeholders == ["%s"] * len(columns)
     assert dict(zip(columns, params)) == {**case["create"], **case["defaults"]}
     assert "returning " in query
-    if case["module"] == "users_repositories":
+    if is_user:
         assert_public_projection(query)
+        assert sql_text(db, 1) == (
+            "insert into contract (id_user, start_date, weekly_hours) "
+            "values (%s, current_date, %s)"
+        )
+        assert db.cursor.execute.call_args_list[1].args[1] == (42, 35)
     check_context(db)
 
 
@@ -166,23 +179,34 @@ def test_update_partial_and_parameterized(crud, case, db, sql_text, check_contex
     changes = {case["change"]: value}
     expected = {case["pk"]: 42, **changes} if exists else None
     db.cursor.fetchone.return_value = expected
+    is_user = case["module"] == "users_repository"
+    if is_user and exists:
+        expected = {**expected, "contract_weekly_hours": 28}
+        db.cursor.fetchone.side_effect = [
+            {case["pk"]: 42, **changes}, expected,
+        ]
     assert crud.update(42, **changes) == expected
-    db.cursor.execute.assert_called_once()
-    query = sql_text(db)
+    assert db.cursor.execute.call_count == (2 if is_user and exists else 1)
+    query = sql_text(db, 0)
     assert_table(query, "update", case["table"])
     assert "where " + case["pk"] + " = %s" in query
     assert value.lower() not in query
     assignments = query.split(" set ", 1)[1].split(" where ", 1)[0]
     assert assignments == '"' + case["change"] + '" = %s'
-    assert db.cursor.execute.call_args.args[1] == (value, 42)
-    if case["module"] == "users_repositories":
+    assert db.cursor.execute.call_args_list[0].args[1] == (value, 42)
+    if is_user:
         assert_public_projection(query)
+        if exists:
+            assert_table(sql_text(db, 1), "from", "users")
+            assert "where id_user = %s" in sql_text(db, 1)
+            assert_public_projection(sql_text(db, 1))
+            assert db.cursor.execute.call_args_list[1].args[1] == (42,)
     check_context(db)
 
 
 def test_update_explicit_null(crud, case, db):
     crud.update(42, **{case["nullable"]: None})
-    assert db.cursor.execute.call_args.args[1] == (None, 42)
+    assert db.cursor.execute.call_args_list[0].args[1] == (None, 42)
 
 
 def test_update_empty_rejected_before_connection(crud, db):
@@ -304,17 +328,18 @@ def test_users_create_hash_not_returned(db, sql_text):
     users.create(first_name="Alice", last_name="Martin", email="a@example.com",
                  password_hash="HASH_TEST_NON_UTILISABLE", role="manager",
                  phone="0600000000")
-    assert "HASH_TEST_NON_UTILISABLE" in db.cursor.execute.call_args.args[1]
-    assert "hash_test_non_utilisable" not in sql_text(db)
-    assert_public_projection(sql_text(db))
+    assert "HASH_TEST_NON_UTILISABLE" in db.cursor.execute.call_args_list[0].args[1]
+    assert "hash_test_non_utilisable" not in sql_text(db, 0)
+    assert_public_projection(sql_text(db, 0))
 
 
 def test_users_update_hash_not_returned(db, sql_text):
     users = db.load("users_repository")
     users.update(42, password_hash="HASH_TEST_NON_UTILISABLE", role="employe")
-    assert db.cursor.execute.call_args.args[1] == (
+    assert db.cursor.execute.call_args_list[0].args[1] == (
         "HASH_TEST_NON_UTILISABLE", "employe", 42,
     )
+    assert_public_projection(sql_text(db, 0))
     assert_public_projection(sql_text(db))
 
 
@@ -343,4 +368,3 @@ def test_work_session_cancel_is_update(db, sql_text):
     assert_table(sql_text(db), "update", "work_session")
     assert '"cancel_at" = %s' in sql_text(db)
     assert db.cursor.execute.call_args.args[1] == (END, 42)
-
