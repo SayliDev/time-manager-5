@@ -69,7 +69,7 @@ export function EmployeesTable({
     const compare = (a: User, b: User): number => {
       switch (sort.column) {
         case 'contractHours':
-          return a.contractHours - b.contractHours;
+          return (a.contractHours ?? 0) - (b.contractHours ?? 0);
         case 'weeklyHours':
           return (a.weeklyHours ?? 0) - (b.weeklyHours ?? 0);
         case 'presence':
@@ -217,8 +217,8 @@ export function EmployeesTable({
                 ))
               : sorted.map((user) => {
                   const hours = user.weeklyHours ?? 0;
-                  const pct = Math.min(100, (hours / user.contractHours) * 100);
-                  const over = hours > user.contractHours + 3;
+                  const pct = Math.min(100, (hours / (user.contractHours ?? 35)) * 100);
+                  const over = hours > (user.contractHours ?? 35) + 3;
                   return (
                     <Table.Row id={user.id} key={user.id}>
                       <Table.Cell>
@@ -276,7 +276,7 @@ export function EmployeesTable({
                       ) : null}
                       <Table.Cell>
                         <span className='tabular text-sm whitespace-nowrap'>
-                          {user.contractHours} h
+                          {user.contractHours !== null ? `${user.contractHours} h` : '—'}
                         </span>
                       </Table.Cell>
                       {show.hours ? (

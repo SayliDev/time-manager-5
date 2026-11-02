@@ -21,6 +21,16 @@ PUBLIC_COLUMNS = sql.SQL(
     "role, phone, creat_at, desactive_at"
 )
 
+# Active contract wins; the same date and tie-break rules are used by the time API.
+READ_COLUMNS = sql.SQL(
+    "users.id_user, users.first_name, users.last_name, users.email, "
+    "users.role, users.phone, users.creat_at, users.desactive_at, "
+    "(SELECT c.weekly_hours FROM contract c WHERE c.id_user = users.id_user "
+    "AND c.start_date <= CURRENT_DATE "
+    "AND (c.end_date IS NULL OR c.end_date >= CURRENT_DATE) "
+    "ORDER BY c.start_date DESC, c.id_contract DESC LIMIT 1) AS contract_weekly_hours"
+)
+
 TABLE = sql.Identifier("users")
 
 MODIFIABLE_FIELDS = frozenset({
@@ -38,7 +48,7 @@ def get_all() -> list[dict[str, Any]]:
     """Retourne tous les utilisateurs, y compris ceux désactivés."""
     query = sql.SQL(
         "SELECT {} FROM {} ORDER BY id_user"
-    ).format(PUBLIC_COLUMNS, TABLE)
+    ).format(READ_COLUMNS, TABLE)
 
     with get_connection() as connection:
         with connection.cursor(row_factory=dict_row) as cursor:
@@ -53,7 +63,7 @@ def get_by_id(record_id: int) -> dict[str, Any] | None:
     """
     query = sql.SQL(
         "SELECT {} FROM {} WHERE id_user = %s"
-    ).format(PUBLIC_COLUMNS, TABLE)
+    ).format(READ_COLUMNS, TABLE)
 
     with get_connection() as connection:
         with connection.cursor(row_factory=dict_row) as cursor:
@@ -69,6 +79,7 @@ def create(
     password_hash: str | None = None,
     role: str = "employe",
     phone: str | None = None,
+    contract_weekly_hours: int = 35,
 ) -> dict[str, Any]:
 
     """Insère un compte et retourne ses colonnes publiques.
@@ -113,6 +124,12 @@ def create(
                     "La création de l'utilisateur n'a retourné aucune ligne."
                 )
 
+            cursor.execute(
+                "INSERT INTO contract (id_user, start_date, weekly_hours) "
+                "VALUES (%s, CURRENT_DATE, %s)",
+                (user["id_user"], contract_weekly_hours),
+            )
+            user["contract_weekly_hours"] = contract_weekly_hours
             return user
 
 
@@ -127,7 +144,8 @@ def update(
     None écrit SQL NULL si la colonne le permet.
     id_user et creat_at ne sont pas modifiables.
     """
-    if not changes:
+    contract_hours = changes.pop("contract_weekly_hours", None)
+    if not changes and contract_hours is None:
         raise ValueError("Fournir au moins un champ à modifier.")
 
     invalid_fields = changes.keys() - MODIFIABLE_FIELDS
@@ -141,6 +159,9 @@ def update(
         sql.SQL("{} = %s").format(sql.Identifier(field))
         for field in changes
     )
+
+    if not changes:
+        assignments = sql.SQL("first_name = first_name")
 
     query = sql.SQL(
         """
@@ -157,6 +178,25 @@ def update(
                 query,
                 (*changes.values(), record_id),
             )
+            user = cursor.fetchone()
+            if user is None:
+                return None
+            if contract_hours is not None:
+                cursor.execute(
+                    "SELECT id_contract FROM contract WHERE id_user = %s "
+                    "AND start_date <= CURRENT_DATE "
+                    "AND (end_date IS NULL OR end_date >= CURRENT_DATE) "
+                    "ORDER BY start_date DESC, id_contract DESC LIMIT 1 FOR UPDATE",
+                    (record_id,),
+                )
+                contract = cursor.fetchone()
+                if contract:
+                    cursor.execute("UPDATE contract SET weekly_hours = %s WHERE id_contract = %s",
+                                   (contract_hours, contract["id_contract"]))
+                else:
+                    cursor.execute("INSERT INTO contract (id_user, start_date, weekly_hours) VALUES (%s, CURRENT_DATE, %s)",
+                                   (record_id, contract_hours))
+            cursor.execute(sql.SQL("SELECT {} FROM {} WHERE id_user = %s").format(READ_COLUMNS, TABLE), (record_id,))
             return cursor.fetchone()
 
 
@@ -211,7 +251,7 @@ def get_by_email(email: str) -> dict[str, Any] | None:
         FROM {}
         WHERE email = %s
         """
-    ).format(PUBLIC_COLUMNS, TABLE)
+    ).format(READ_COLUMNS, TABLE)
 
     with get_connection() as connection:
         with connection.cursor(row_factory=dict_row) as cursor:
@@ -238,11 +278,11 @@ def get_by_oid(oid: str) -> dict[str, Any] | None:
     query = sql.SQL(
         """
         SELECT {}
-        FROM {} AS u
-        INNER JOIN microsoft_log AS m ON u.id_user = m.id_user
+        FROM {}
+        INNER JOIN microsoft_log AS m ON users.id_user = m.id_user
         WHERE m.oid = %s
         """
-    ).format(PUBLIC_COLUMNS, TABLE)
+    ).format(READ_COLUMNS, TABLE)
 
     with get_connection() as connection:
         with connection.cursor(row_factory=dict_row) as cursor:

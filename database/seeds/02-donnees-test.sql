@@ -136,6 +136,7 @@ BEGIN
             id_team
         )
         VALUES (
+            (ARRAY[35, 20, 30, 25])[1 + (v_user_index - 1) % 4],
             DATE '2026-09-01',
             NULL,
             v_user_ids[v_user_index],
@@ -151,6 +152,7 @@ BEGIN
     FOR v_user_index IN 1..10 LOOP
         INSERT INTO public.contract (
             contract_type,
+            weekly_hours,
             start_date,
             end_date,
             id_user
@@ -161,6 +163,7 @@ BEGIN
                 WHEN v_user_index = 10 THEN 'CDD'
                 ELSE 'CDI'
             END,
+            (ARRAY[35, 20, 30, 25])[1 + (v_user_index - 1) % 4],
             DATE '2026-09-01',
             CASE
                 WHEN v_user_index = 6 THEN DATE '2028-08-31'

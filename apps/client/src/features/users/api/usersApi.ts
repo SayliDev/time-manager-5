@@ -16,6 +16,7 @@ export interface UserDto {
   phone: string | null;
   creat_at: string | null;
   desactive_at: string | null;
+  contract_weekly_hours: number | null;
 }
 
 interface CreateUserDto {
@@ -23,6 +24,7 @@ interface CreateUserDto {
   last_name: string;
   email: string;
   password: string;
+  contract_weekly_hours: number;
   role: ApiRole;
   phone: string | null;
 }
@@ -53,6 +55,7 @@ export function toUser(dto: UserDto): User {
     teamId: null,
     presence: null,
     weeklyHours: null,
+    contractHours: dto.contract_weekly_hours,
     lastClock: null,
   };
 }
@@ -63,6 +66,7 @@ function toCreateUserDto(input: CreateUserInput): CreateUserDto {
     last_name: input.lastName,
     email: input.email,
     password: input.password,
+    contract_weekly_hours: input.contractHours ?? 35,
     role: toApiRole(input.role),
     phone: input.phone,
   };

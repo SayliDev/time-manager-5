@@ -16,6 +16,7 @@ from app.db.database_conn import get_connection
 
 MODIFIABLE_FIELDS = frozenset({
     "contract_type",
+    "weekly_hours",
     "start_date",
     "end_date",
     "id_user",
@@ -57,6 +58,7 @@ def create(
     id_user: int,
     contract_type: str | None = None,
     end_date: date | None = None,
+    weekly_hours: int = 35,
 ) -> dict[str, Any]:
     """Crée un contrat et retourne la ligne créée.
 
@@ -71,12 +73,13 @@ def create(
                     contract_type,
                     start_date,
                     end_date,
-                    id_user
+                    id_user,
+                    weekly_hours
                 )
-                VALUES (%s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s)
                 RETURNING *
                 """,
-                (contract_type, start_date, end_date, id_user),
+                (contract_type, start_date, end_date, id_user, weekly_hours),
             )
 
             contract = cursor.fetchone()

@@ -14,7 +14,7 @@ import {
 import { sileo } from 'sileo';
 import { useCreateUser } from '@/features/users/hooks/useUserMutations';
 import { fullName } from '@/features/users/lib/names';
-import type { Role, User } from '@/features/users/types';
+import { CONTRACT_HOURS, type ContractHours, type Role, type User } from '@/features/users/types';
 import { ApiError } from '@/shared/api/client';
 
 interface UserFormModalProps {
@@ -48,6 +48,7 @@ export function UserFormModal({
       password: String(data.get('password') ?? ''),
       role: field('role') as Role,
       phone: field('phone') || null,
+      contractHours: Number(field('contractHours')) as ContractHours,
     };
 
     createUser.mutate(input, {
@@ -170,6 +171,26 @@ export function UserFormModal({
                 <Input placeholder='+33 6 00 00 00 00' />
                 <FieldError />
               </TextField>
+
+              <Select
+                isRequired
+                defaultValue={String(user?.contractHours ?? 35)}
+                isDisabled={isEdit}
+                name='contractHours'
+                variant='secondary'
+              >
+                <Label>Contrat (heures / semaine)</Label>
+                <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {CONTRACT_HOURS.map((hours) => (
+                      <ListBox.Item id={String(hours)} key={hours} textValue={`${hours} h`}>
+                        {hours} h<ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    ))}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
 
               <Select
                 isRequired

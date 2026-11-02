@@ -21,6 +21,7 @@ def create_user(
     password: str | None = None,
     role: str = "employe",
     phone: str | None = None,
+    contract_weekly_hours: int = 35,
 ):
     # Crée un utilisateur en hachant le mot de passe avant de le stocker en bdd via createUser repository function
     try:
@@ -31,6 +32,7 @@ def create_user(
             password_hash=hash_password(password) if password else None,
             role=role,
             phone=phone,
+            contract_weekly_hours=contract_weekly_hours,
         )
 
     except UniqueViolation:
@@ -59,17 +61,22 @@ def update_user(
     password: str | None = None,
     role: str | None = None,
     phone: str | None = None,
+    contract_weekly_hours: int | None = None,
 ):
     
     try:
+        changes = {
+            "first_name": first_name,
+            "last_name": last_name,
+            "email": email,
+            "password_hash": hash_password(password) if password else None,
+            "role": role,
+            "phone": phone,
+            "contract_weekly_hours": contract_weekly_hours,
+        }
         return repository_update(
             record_id=user_id,
-            first_name=first_name,
-            last_name=last_name,
-            email=email,
-            password_hash=hash_password(password) if password else None,
-            role=role,
-            phone=phone,
+            **{field: value for field, value in changes.items() if value is not None},
         )
     except UniqueViolation:
         raise ValueError(
