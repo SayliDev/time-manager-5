@@ -136,7 +136,6 @@ BEGIN
             id_team
         )
         VALUES (
-            (ARRAY[35, 20, 30, 25])[1 + (v_user_index - 1) % 4],
             DATE '2026-09-01',
             NULL,
             v_user_ids[v_user_index],
