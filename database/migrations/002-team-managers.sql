@@ -1,5 +1,8 @@
 BEGIN;
 
+-- Legacy databases have no primary manager; leave existing teams unassigned.
+ALTER TABLE public.team ADD COLUMN IF NOT EXISTS id_user INTEGER REFERENCES public.users(id_user);
+
 -- team.id_user remains the primary manager. Additional managers have the same
 -- read scope for that team without replacing its existing primary manager.
 CREATE TABLE IF NOT EXISTS public.team_manager (
