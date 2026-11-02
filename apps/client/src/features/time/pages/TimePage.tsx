@@ -54,9 +54,10 @@ export function TimePage() {
   const [pickedId, setPickedId] = useState<string | null>(null);
 
   const { data: currentUser } = useCurrentUser();
-  const { data: users = [], isPending: usersLoading } = useUsers();
   // Un employé ne consulte que ses propres pointages.
   const canPickEmployee = currentUser ? isManagerRole(currentUser.role) : false;
+  const { data: directory = [], isLoading: usersLoading } = useUsers(canPickEmployee);
+  const users = canPickEmployee ? directory : currentUser ? [currentUser] : [];
   const selectedId = (canPickEmployee ? pickedId : null) ?? currentUser?.id;
   const entriesQuery = useTimeEntries(selectedId);
   const hoursQuery = useUserHours(selectedId);
@@ -96,30 +97,32 @@ export function TimePage() {
 
       <Card>
         <Card.Content className='flex flex-col gap-4 md:flex-row md:items-end'>
-          <Select
-            className='w-full md:w-64'
-            fullWidth
-            isDisabled={usersLoading || !canPickEmployee}
-            value={selectedId ?? null}
-            variant='secondary'
-            onChange={(key) => setPickedId(String(key))}
-          >
-            <Label>Employé</Label>
-            <Select.Trigger>
-              <Select.Value />
-              <Select.Indicator />
-            </Select.Trigger>
-            <Select.Popover>
-              <ListBox>
-                {users.map((u) => (
-                  <ListBox.Item id={u.id} key={u.id} textValue={fullName(u)}>
-                    {fullName(u)}
-                    <ListBox.ItemIndicator />
-                  </ListBox.Item>
-                ))}
-              </ListBox>
-            </Select.Popover>
-          </Select>
+          {canPickEmployee ? (
+            <Select
+              className='w-full md:w-64'
+              fullWidth
+              isDisabled={usersLoading}
+              value={selectedId ?? null}
+              variant='secondary'
+              onChange={(key) => setPickedId(String(key))}
+            >
+              <Label>Employé</Label>
+              <Select.Trigger>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {users.map((u) => (
+                    <ListBox.Item id={u.id} key={u.id} textValue={fullName(u)}>
+                      {fullName(u)}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  ))}
+                </ListBox>
+              </Select.Popover>
+            </Select>
+          ) : null}
 
           <DateRangePicker
             className='w-full md:w-80'
