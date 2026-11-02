@@ -8,6 +8,7 @@ interface EmployeeStatsProps {
   since: string;
   today: number;
   weekly: number;
+  weeklyTarget: number | null;
   delta: number | undefined;
   isLoading: boolean;
 }
@@ -16,6 +17,7 @@ export function EmployeeStats({
   since,
   today,
   weekly,
+  weeklyTarget,
   delta,
   isLoading,
 }: EmployeeStatsProps) {
@@ -42,7 +44,7 @@ export function EmployeeStats({
           value={formatDecimal(weekly)}
         />
       </SkeletonSwap>
-      <WeeklyGoalCard weekly={weekly} />
+      <WeeklyGoalCard weekly={weekly} weeklyTarget={weeklyTarget} />
     </div>
   );
 }

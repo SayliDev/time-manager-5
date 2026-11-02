@@ -125,13 +125,17 @@ export function EmployeeDashboardPage() {
           since={since}
           today={todayHours}
           weekly={weekly}
+          weeklyTarget={currentUser?.contractHours ?? null}
           delta={weeklyDelta}
           isLoading={weeklyLoading}
         />
       </section>
 
       <section className='grid grid-cols-1 gap-4 lg:grid-cols-3 3xl:gap-5 4xl:gap-6'>
-        <MyWeekHoursCard userId={currentUser?.id} />
+        <MyWeekHoursCard
+          userId={currentUser?.id}
+          weeklyTarget={currentUser?.contractHours ?? null}
+        />
         <RecentEntriesCard userId={currentUser?.id} />
       </section>
 
