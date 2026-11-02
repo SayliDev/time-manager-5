@@ -22,6 +22,7 @@ import { SkeletonSwap } from '@/shared/ui/SkeletonSwap';
 /** Largeurs variées d'une ligne à l'autre pour un rendu plus naturel. */
 const NAME_WIDTHS = ['w-28', 'w-36', 'w-24', 'w-32', 'w-40', 'w-28'];
 const EMAIL_WIDTHS = ['w-44', 'w-52', 'w-40', 'w-48', 'w-56', 'w-44'];
+const WEEKLY_TARGET = 35;
 
 interface EmployeesTableProps {
   users: User[];
@@ -79,8 +80,8 @@ export function EmployeesTable({
         case 'createdAt':
           return (a.createdAt ?? '').localeCompare(b.createdAt ?? '');
         case 'team':
-          return (a.teamName ?? getTeam(a.teamId)?.name ?? '').localeCompare(
-            b.teamName ?? getTeam(b.teamId)?.name ?? '',
+          return (getTeam(a.teamId)?.name ?? '').localeCompare(
+            getTeam(b.teamId)?.name ?? '',
           );
         default:
           return fullName(a).localeCompare(fullName(b));
@@ -136,9 +137,6 @@ export function EmployeesTable({
                 {header('Statut')}
               </Table.Column>
             ) : null}
-            <Table.Column allowsSorting id='contractHours'>
-              {header('Contrat')}
-            </Table.Column>
             {show.hours ? (
               <Table.Column allowsSorting id='weeklyHours'>
                 {header('Heures / sem.')}
@@ -194,9 +192,6 @@ export function EmployeesTable({
                         <Skeleton className='h-5 w-24 rounded-2xl' />
                       </Table.Cell>
                     ) : null}
-                    <Table.Cell>
-                      <Skeleton className='h-3.5 w-20 rounded-md' />
-                    </Table.Cell>
                     {show.hours ? (
                       <Table.Cell>
                         <div className='flex items-center gap-3'>
@@ -242,7 +237,7 @@ export function EmployeesTable({
                       {show.team ? (
                         <Table.Cell>
                           <span className='text-sm'>
-                            {user.teamName ?? getTeam(user.teamId)?.name ?? '—'}
+                            {getTeam(user.teamId)?.name ?? '—'}
                           </span>
                         </Table.Cell>
                       ) : null}
