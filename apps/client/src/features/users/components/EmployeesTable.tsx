@@ -22,7 +22,6 @@ import { SkeletonSwap } from '@/shared/ui/SkeletonSwap';
 /** Largeurs variées d'une ligne à l'autre pour un rendu plus naturel. */
 const NAME_WIDTHS = ['w-28', 'w-36', 'w-24', 'w-32', 'w-40', 'w-28'];
 const EMAIL_WIDTHS = ['w-44', 'w-52', 'w-40', 'w-48', 'w-56', 'w-44'];
-const WEEKLY_TARGET = 35;
 
 interface EmployeesTableProps {
   users: User[];
