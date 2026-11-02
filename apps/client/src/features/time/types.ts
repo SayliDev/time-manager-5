@@ -8,10 +8,15 @@ export interface TimeEntry {
   departure: string | null;
   hours: number;
   status: EntryStatus;
+  lateMinutes?: number | null;
   mode: WorkMode;
 }
 
 export interface DayHours {
+  lateMinutes?: number | null;
+  sessionTime?: string;
+  date?: string;
+  status?: EntryStatus;
   day: string;
   hours: number;
   onsite?: number;

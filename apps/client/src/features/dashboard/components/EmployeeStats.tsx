@@ -7,6 +7,7 @@ import { StatCard, StatCardSkeleton } from '@/shared/ui/StatCard';
 interface EmployeeStatsProps {
   since: string;
   today: number;
+  dailyTarget: number | null;
   weekly: number;
   weeklyTarget: number | null;
   delta: number | undefined;
@@ -16,6 +17,7 @@ interface EmployeeStatsProps {
 export function EmployeeStats({
   since,
   today,
+  dailyTarget,
   weekly,
   weeklyTarget,
   delta,
@@ -24,7 +26,10 @@ export function EmployeeStats({
   return (
     <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-2 3xl:gap-5 4xl:gap-6'>
       <StatCard
-        hint={since ? `depuis ${since}` : undefined}
+        hint={[
+          since ? `depuis ${since}` : null,
+          dailyTarget !== null ? `objectif ${formatDecimal(dailyTarget)} h` : null,
+        ].filter(Boolean).join(' · ') || undefined}
         icon={Clock}
         label='Aujourd’hui'
         tone='accent'
@@ -36,7 +41,10 @@ export function EmployeeStats({
       >
         <StatCard
           delta={delta}
-          hint={delta !== undefined ? 'vs semaine dernière' : undefined}
+          hint={[
+            delta !== undefined ? 'vs semaine dernière' : null,
+            weeklyTarget !== null ? `objectif ${formatDecimal(weeklyTarget)} h` : null,
+          ].filter(Boolean).join(' · ') || undefined}
           icon={Calendar}
           label='Cette semaine'
           tone='success'

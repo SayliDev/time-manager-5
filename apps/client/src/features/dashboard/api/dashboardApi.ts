@@ -31,10 +31,12 @@ export interface WorkSessionDto {
   hours: number | null;
   mode: WorkMode;
   status: EntryStatus;
+  late_minutes: number | null;
 }
 
 function toDayHours(dto: DailyHoursDto): DayHours {
   return {
+    date: dto.date,
     day: dto.label,
     hours: dto.hours,
     onsite: dto.onsite,
@@ -50,6 +52,7 @@ export function toTimeEntry(dto: WorkSessionDto): TimeEntry {
     departure: dto.end_at ? toHHMM(new Date(dto.end_at)) : null,
     hours: dto.hours ?? 0,
     status: dto.status,
+    lateMinutes: dto.late_minutes,
     mode: dto.mode,
   };
 }

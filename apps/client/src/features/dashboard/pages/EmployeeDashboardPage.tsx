@@ -19,6 +19,9 @@ import { getWorkWeek } from '../lib/week';
 
 export function EmployeeDashboardPage() {
   const { data: currentUser } = useCurrentUser();
+  const contractHours = currentUser?.contractHours;
+  const weeklyTarget = contractHours != null && contractHours > 0 ? contractHours : null;
+  const dailyTarget = weeklyTarget !== null ? weeklyTarget / 5 : null;
   const { data: openSession, isPending: sessionLoading } = useTodaySession(
     currentUser?.id,
   );
@@ -115,6 +118,7 @@ export function EmployeeDashboardPage() {
       <section className='grid grid-cols-1 gap-4 lg:grid-cols-3 3xl:gap-5 4xl:gap-6'>
         <ClockCard
           clockedIn={clockedIn}
+          dailyTarget={dailyTarget}
           now={now}
           since={since}
           isLoading={sessionLoading}
@@ -124,8 +128,9 @@ export function EmployeeDashboardPage() {
         <EmployeeStats
           since={since}
           today={todayHours}
+          dailyTarget={dailyTarget}
           weekly={weekly}
-          weeklyTarget={currentUser?.contractHours ?? null}
+          weeklyTarget={weeklyTarget}
           delta={weeklyDelta}
           isLoading={weeklyLoading}
         />
@@ -134,7 +139,7 @@ export function EmployeeDashboardPage() {
       <section className='grid grid-cols-1 gap-4 lg:grid-cols-3 3xl:gap-5 4xl:gap-6'>
         <MyWeekHoursCard
           userId={currentUser?.id}
-          weeklyTarget={currentUser?.contractHours ?? null}
+          dailyTarget={dailyTarget}
         />
         <RecentEntriesCard userId={currentUser?.id} />
       </section>

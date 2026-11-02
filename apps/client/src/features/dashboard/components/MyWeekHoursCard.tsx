@@ -8,13 +8,10 @@ import { getWorkWeek } from '../lib/week';
 
 interface MyWeekHoursCardProps {
   userId: string | undefined;
-  weeklyTarget: number | null;
+  dailyTarget: number | null;
 }
 
-export function MyWeekHoursCard({ userId, weeklyTarget }: MyWeekHoursCardProps) {
-  const dailyTarget = weeklyTarget !== null && weeklyTarget > 0
-    ? weeklyTarget / 5
-    : undefined;
+export function MyWeekHoursCard({ userId, dailyTarget }: MyWeekHoursCardProps) {
   const { from, to } = getWorkWeek(new Date());
   const { data, isPending } = useDaily(userId, from, to);
 
@@ -25,7 +22,7 @@ export function MyWeekHoursCard({ userId, weeklyTarget }: MyWeekHoursCardProps) 
           <Card.Title>Mes heures de la semaine</Card.Title>
         </div>
         <Card.Description>
-          {dailyTarget !== undefined
+          {dailyTarget !== null
             ? `Par jour · objectif ${formatDecimal(dailyTarget)} h (sur 5 jours)`
             : 'Par jour · aucun objectif contractuel défini'}
         </Card.Description>
@@ -35,7 +32,7 @@ export function MyWeekHoursCard({ userId, weeklyTarget }: MyWeekHoursCardProps) 
           isLoading={isPending}
           skeleton={<ChartSkeleton bars={5} height={220} />}
         >
-          <HoursBarChart data={data ?? []} height={220} target={dailyTarget} />
+          <HoursBarChart data={data ?? []} height={220} target={dailyTarget ?? undefined} />
         </SkeletonSwap>
       </Card.Content>
     </Card>

@@ -1,10 +1,12 @@
 import { Play, Stop } from '@gravity-ui/icons';
 import { Button, Card, Chip } from '@heroui/react';
+import { formatDecimal } from '@/shared/lib/format';
 import { pad } from '@/features/dashboard/lib/clock';
 
 interface ClockCardProps {
   now: Date;
   clockedIn: boolean;
+  dailyTarget: number | null;
   since: string;
   isLoading: boolean;
   isSubmitting: boolean;
@@ -14,6 +16,7 @@ interface ClockCardProps {
 export function ClockCard({
   now,
   clockedIn,
+  dailyTarget,
   since,
   isLoading,
   isSubmitting,
@@ -75,7 +78,12 @@ export function ClockCard({
         </p>
       </Card.Content>
 
-      <Card.Footer className='relative'>
+      <Card.Footer className='relative flex-col gap-2'>
+        {dailyTarget !== null ? (
+          <p className='text-xs text-muted'>
+            Objectif du jour : {formatDecimal(dailyTarget)} h
+          </p>
+        ) : null}
         <Button
           fullWidth
           size='lg'
