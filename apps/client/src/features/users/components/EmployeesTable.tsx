@@ -136,6 +136,9 @@ export function EmployeesTable({
                 {header('Statut')}
               </Table.Column>
             ) : null}
+            <Table.Column allowsSorting id='contractHours'>
+              {header('Contrat / sem.')}
+            </Table.Column>
             {show.hours ? (
               <Table.Column allowsSorting id='weeklyHours'>
                 {header('Heures / sem.')}
@@ -191,6 +194,9 @@ export function EmployeesTable({
                         <Skeleton className='h-5 w-24 rounded-2xl' />
                       </Table.Cell>
                     ) : null}
+                    <Table.Cell>
+                      <Skeleton className='h-3.5 w-14 rounded-md' />
+                    </Table.Cell>
                     {show.hours ? (
                       <Table.Cell>
                         <div className='flex items-center gap-3'>
