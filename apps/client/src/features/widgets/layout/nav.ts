@@ -1,4 +1,5 @@
 import {
+  Calendar,
   ChartColumn,
   Clock,
   Gear,
@@ -47,6 +48,12 @@ export const navSections: NavSection[] = [
         icon: Clock,
         roles: ['employee', 'manager', 'admin'],
       },
+      {
+        to: appPath('/absence'),
+        label: 'Absences',
+        icon: Calendar,
+        roles: ['employee', 'manager', 'admin'],
+      },
     ],
   },
   {
@@ -88,6 +95,7 @@ export const navSections: NavSection[] = [
 export const pageTitles: Record<string, string> = {
   [appPath()]: 'Tableau de bord',
   [appPath('/time')]: 'Pointages',
+  [appPath('/absence')]: 'Absences',
   [appPath('/users')]: 'Employés',
   [appPath('/teams')]: 'Équipes',
   [appPath('/reports')]: 'Rapports & KPIs',

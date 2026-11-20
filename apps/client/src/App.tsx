@@ -6,6 +6,7 @@ import MicrosoftCallbackPage from '@/features/auth/pages/MicrosoftCallbackPage';
 import { EmployeeDashboardPage } from '@/features/dashboard/pages/EmployeeDashboardPage';
 import { ManagerDashboardPage } from '@/features/dashboard/pages/ManagerDashboardPage';
 import { TimePage } from '@/features/time/pages/TimePage';
+import { AbsencePage } from '@/features/absence/pages/AbsencePage';
 import { TeamsPage } from '@/features/teams/pages/TeamsPage';
 import { isManagerRole } from '@/features/users/lib/names';
 import { UsersPage } from '@/features/users/pages/UsersPage';
@@ -30,6 +31,7 @@ export default function App() {
           <Route path='/dashboard' element={<AppShell />}>
             <Route index element={<DashboardHome />} />
             <Route path='time' element={<TimePage />} />
+            <Route path='absence' element={<AbsencePage />} />
             <Route path='users' element={<UsersPage />} />
             <Route path='teams' element={<TeamsPage />} />
             <Route
