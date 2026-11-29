@@ -1,4 +1,21 @@
 import {
+  useTimeEntries,
+  useUserHours,
+  useWeeklySummary,
+} from '@/data/mockQueries';
+import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
+import { EntriesTable } from '@/features/time/components/EntriesTable';
+import { WEEKLY_TARGET_HOURS } from '@/features/time/constants/weeklyRows';
+import { useUsers } from '@/features/users/hooks/useUsers';
+import { fullName, isManagerRole } from '@/features/users/lib/names';
+import { ChartSkeleton } from '@/shared/charts/ChartSkeleton';
+import { HoursBarChart } from '@/shared/charts/HoursBarChart';
+import { formatDecimal, formatHours } from '@/shared/lib/format';
+import { DemoBadge } from '@/shared/ui/DemoBadge';
+import { PageHeader } from '@/shared/ui/PageHeader';
+import { SkeletonSwap } from '@/shared/ui/SkeletonSwap';
+import { StatCard, StatCardSkeleton } from '@/shared/ui/StatCard';
+import {
   ArrowDownToLine,
   Calendar,
   Clock,
@@ -18,25 +35,14 @@ import {
   Table,
   Tabs,
 } from '@heroui/react';
-import { sileo } from 'sileo';
-import { useState } from 'react';
 import {
-  useTimeEntries,
-  useUserHours,
-  useWeeklySummary,
-} from '@/data/mockQueries';
-import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
-import { useUsers } from '@/features/users/hooks/useUsers';
-import { fullName, isManagerRole } from '@/features/users/lib/names';
-import { EntriesTable } from '@/features/time/components/EntriesTable';
-import { WEEKLY_TARGET_HOURS } from '@/features/time/constants/weeklyRows';
-import { ChartSkeleton } from '@/shared/charts/ChartSkeleton';
-import { HoursBarChart } from '@/shared/charts/HoursBarChart';
-import { formatDecimal, formatHours } from '@/shared/lib/format';
-import { DemoBadge } from '@/shared/ui/DemoBadge';
-import { PageHeader } from '@/shared/ui/PageHeader';
-import { SkeletonSwap } from '@/shared/ui/SkeletonSwap';
-import { StatCard, StatCardSkeleton } from '@/shared/ui/StatCard';
+  getLocalTimeZone,
+  parseDate,
+  startOfMonth,
+  today,
+} from '@internationalized/date';
+import { useState } from 'react';
+import { sileo } from 'sileo';
 
 const statsGridClassName =
   'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 3xl:gap-5 4xl:gap-6';
@@ -52,6 +58,13 @@ interface WeeklySummaryRow {
 export function TimePage() {
   const [tab, setTab] = useState('daily');
   const [pickedId, setPickedId] = useState<string | null>(null);
+  const [period, setPeriod] = useState(() => {
+    const now = today(getLocalTimeZone());
+    return {
+      from: startOfMonth(now).toString(),
+      to: now.toString(),
+    };
+  });
 
   const { data: currentUser } = useCurrentUser();
   const { data: users = [], isPending: usersLoading } = useUsers();
@@ -125,6 +138,14 @@ export function TimePage() {
             className='w-full md:w-80'
             endName='to'
             startName='from'
+            value={{ start: parseDate(period.from), end: parseDate(period.to) }}
+            onChange={(range) =>
+              range &&
+              setPeriod({
+                from: range.start.toString(),
+                to: range.end.toString(),
+              })
+            }
           >
             <Label>Période</Label>
             <DateField.Group fullWidth variant='secondary'>
