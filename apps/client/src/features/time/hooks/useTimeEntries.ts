@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   fetchWorkSessions,
   timeQueryKeys,
@@ -20,5 +20,6 @@ export function useTimeEntries(
     queryFn: () => fetchWorkSessions(userId!, from, to),
     enabled: Boolean(userId),
     select: toTimeEntries,
+    placeholderData: keepPreviousData,
   });
 }

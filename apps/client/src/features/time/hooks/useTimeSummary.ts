@@ -2,7 +2,7 @@ import {
   fetchTimeSummary,
   timeQueryKeys,
 } from '@/features/dashboard/api/dashboardApi';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 export function useTimeSummary(
   userId: string | undefined,
@@ -13,5 +13,6 @@ export function useTimeSummary(
     queryKey: timeQueryKeys.summary(userId ?? '', from, to),
     queryFn: () => fetchTimeSummary(userId!, from, to),
     enabled: Boolean(userId),
+    placeholderData: keepPreviousData,
   });
 }
