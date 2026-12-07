@@ -1,11 +1,8 @@
-import {
-  useTimeEntries,
-  useUserHours,
-  useWeeklySummary,
-} from '@/data/mockQueries';
+import { useUserHours, useWeeklySummary } from '@/data/mockQueries';
 import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
 import { EntriesTable } from '@/features/time/components/EntriesTable';
 import { WEEKLY_TARGET_HOURS } from '@/features/time/constants/weeklyRows';
+import { useTimeEntries } from '@/features/time/hooks/useTimeEntries';
 import { useUsers } from '@/features/users/hooks/useUsers';
 import { fullName, isManagerRole } from '@/features/users/lib/names';
 import { ChartSkeleton } from '@/shared/charts/ChartSkeleton';
@@ -71,7 +68,7 @@ export function TimePage() {
   // Un employé ne consulte que ses propres pointages.
   const canPickEmployee = currentUser ? isManagerRole(currentUser.role) : false;
   const selectedId = (canPickEmployee ? pickedId : null) ?? currentUser?.id;
-  const entriesQuery = useTimeEntries(selectedId);
+  const entriesQuery = useTimeEntries(selectedId, period.from, period.to);
   const hoursQuery = useUserHours(selectedId);
   const weeklyQuery = useWeeklySummary(selectedId);
 
