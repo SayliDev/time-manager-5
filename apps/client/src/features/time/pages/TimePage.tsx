@@ -1,6 +1,7 @@
-import { useWeeklySummary } from '@/data/mockQueries';
 import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
+import type { WeeklyDto } from '@/features/dashboard/api/dashboardApi';
 import { useDaily } from '@/features/dashboard/hooks/useDaily';
+import { useWeekly } from '@/features/dashboard/hooks/useWeekly';
 import { EntriesTable } from '@/features/time/components/EntriesTable';
 import { WEEKLY_TARGET_HOURS } from '@/features/time/constants/weeklyRows';
 import { useTimeEntries } from '@/features/time/hooks/useTimeEntries';
@@ -53,6 +54,19 @@ interface WeeklySummaryRow {
   days: number;
 }
 
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+
+function toWeeklySummaryRow(week: WeeklyDto): WeeklySummaryRow {
+  return {
+    id: week.start,
+    label: `Semaine ${week.week}`,
+    range: `${shortDate(week.start)} – ${shortDate(week.end)}`,
+    hours: week.hours,
+    days: week.days_worked,
+  };
+}
+
 export function TimePage() {
   const [tab, setTab] = useState('daily');
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -71,10 +85,10 @@ export function TimePage() {
   const selectedId = (canPickEmployee ? pickedId : null) ?? currentUser?.id;
   const entriesQuery = useTimeEntries(selectedId, period.from, period.to);
   const dailyQuery = useDaily(selectedId, period.from, period.to);
-  const weeklyQuery = useWeeklySummary(selectedId);
+  const weeklyQuery = useWeekly(selectedId, period.from, period.to);
 
   const entries = entriesQuery.data ?? [];
-  const weeklyRows = weeklyQuery.data ?? [];
+  const weeklyRows = (weeklyQuery.data ?? []).map(toWeeklySummaryRow);
   const dimmed = (isPlaceholderData: boolean) =>
     `transition-opacity duration-300 ${isPlaceholderData ? 'opacity-50' : 'opacity-100'}`;
 
