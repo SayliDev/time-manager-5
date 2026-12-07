@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { fetchWeekly, timeQueryKeys } from '../api/dashboardApi';
 
 export function useWeekly(id: string | undefined, from: string, to: string) {
@@ -6,5 +6,6 @@ export function useWeekly(id: string | undefined, from: string, to: string) {
     queryKey: timeQueryKeys.weekly(id ?? '', from, to),
     queryFn: () => fetchWeekly(id!, from, to),
     enabled: Boolean(id),
+    placeholderData: keepPreviousData,
   });
 }

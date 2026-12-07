@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { fetchDailyHours, timeQueryKeys } from '../api/dashboardApi';
 
 export function useDaily(id: string | undefined, from: string, to: string) {
@@ -6,5 +6,6 @@ export function useDaily(id: string | undefined, from: string, to: string) {
     queryKey: timeQueryKeys.daily(id ?? '', from, to),
     queryFn: () => fetchDailyHours(id!, from, to),
     enabled: Boolean(id),
+    placeholderData: keepPreviousData,
   });
 }
