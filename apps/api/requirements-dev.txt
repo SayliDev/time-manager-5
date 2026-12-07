@@ -7,3 +7,5 @@ zxcvbn==4.4.28          # check common passwords
 msal==1.39.0
 python-dotenv==1.2.2
 email-validator==2.2.0
+pytest-cov==7.1.0
+pip-audit==2.10.1
