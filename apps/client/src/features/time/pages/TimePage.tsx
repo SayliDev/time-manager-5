@@ -1,5 +1,6 @@
-import { useUserHours, useWeeklySummary } from '@/data/mockQueries';
+import { useWeeklySummary } from '@/data/mockQueries';
 import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
+import { useDaily } from '@/features/dashboard/hooks/useDaily';
 import { EntriesTable } from '@/features/time/components/EntriesTable';
 import { WEEKLY_TARGET_HOURS } from '@/features/time/constants/weeklyRows';
 import { useTimeEntries } from '@/features/time/hooks/useTimeEntries';
@@ -69,7 +70,7 @@ export function TimePage() {
   const canPickEmployee = currentUser ? isManagerRole(currentUser.role) : false;
   const selectedId = (canPickEmployee ? pickedId : null) ?? currentUser?.id;
   const entriesQuery = useTimeEntries(selectedId, period.from, period.to);
-  const hoursQuery = useUserHours(selectedId);
+  const dailyQuery = useDaily(selectedId, period.from, period.to);
   const weeklyQuery = useWeeklySummary(selectedId);
 
   const entries = entriesQuery.data ?? [];
@@ -290,13 +291,13 @@ export function TimePage() {
           <Card.Content>
             <Tabs.Panel className='flex flex-col gap-6' id='daily'>
               <SkeletonSwap
-                isLoading={hoursQuery.isPending}
+                isLoading={dailyQuery.isPending}
                 skeleton={<ChartSkeleton grouped height={200} />}
               >
-                <div className={dimmed(hoursQuery.isPlaceholderData)}>
+                <div className={dimmed(dailyQuery.isPlaceholderData)}>
                   <HoursBarChart
                     compareModes
-                    data={hoursQuery.data ?? []}
+                    data={dailyQuery.data ?? []}
                     height={200}
                     target={7}
                     targetLabel='7 h'
