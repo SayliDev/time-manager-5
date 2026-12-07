@@ -10,9 +10,22 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Trivy is pinned on purpose: releases 0.69.4 to 0.69.6 and the
+  # trivy-action / setup-trivy tags were compromised in March 2026
+  # (CVE-2026-33634). 0.69.3 is a known-safe release. Do not use "latest".
+  TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.69.3
+
 jobs:
+  # ---------------------------------------------------------------------------
+  # 1. Tests
+  # ---------------------------------------------------------------------------
   api:
-    name: API
+    name: API (lint + tests + coverage)
     runs-on: ubuntu-latest
 
     defaults:
@@ -33,14 +46,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-
-      - name: Cache pip
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/pip
-          key: pip-${{ runner.os }}-${{ hashFiles('apps/api/requirements*.txt') }}
-          restore-keys: |
-            pip-${{ runner.os }}-
+          cache: pip
+          cache-dependency-path: apps/api/requirements*.txt
 
       - name: Install dependencies
         run: |
@@ -48,15 +55,48 @@ jobs:
           pip install -r requirements-dev.txt
 
       - name: Ruff
-        run: |
-          ruff check .
+        run: ruff check . --output-format=github
 
-      - name: Pytest
+      - name: Pytest with coverage
         run: |
-          pytest
+          pytest \
+            --cov \
+            --cov-report=term-missing \
+            --cov-report=xml:coverage.xml \
+            --cov-report=html:htmlcov \
+            --cov-fail-under=70
+
+      - name: Coverage summary
+        if: always()
+        run: |
+          if [ -f coverage.xml ]; then
+            python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import xml.etree.ElementTree as ET
+          root = ET.parse("coverage.xml").getroot()
+          rate = float(root.get("line-rate", 0)) * 100
+          print("## API test coverage")
+          print(f"**Total : {rate:.1f} %** (minimum required: 70 %)")
+          print()
+          print("| File | Coverage |")
+          print("|---|---|")
+          for cls in sorted(root.iter("class"), key=lambda c: float(c.get("line-rate", 0))):
+              print(f"| `{cls.get('filename')}` | {float(cls.get('line-rate', 0)) * 100:.0f} % |")
+          EOF
+          fi
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-coverage
+          path: |
+            apps/api/coverage.xml
+            apps/api/htmlcov/
+          retention-days: 14
+          if-no-files-found: ignore
 
   client:
-    name: Client
+    name: Client (lint + build)
     runs-on: ubuntu-latest
 
     defaults:
@@ -75,24 +115,128 @@ jobs:
           cache-dependency-path: apps/client/package-lock.json
 
       - name: Install dependencies
-        run: |
-          npm ci
+        run: npm ci
 
       - name: Lint
-        run: |
-          npm run lint
+        run: npm run lint
 
       - name: Build
-        run: |
-          npm run build
+        run: npm run build
 
-  compose:
-    name: Docker Compose Validation
+  # ---------------------------------------------------------------------------
+  # 2. Security gates: the pipeline fails on known vulnerabilities or secrets
+  # ---------------------------------------------------------------------------
+  security:
+    name: Security gates (dependencies + secrets)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Python dependencies audit (pip-audit)
+        working-directory: apps/api
+        # Each ignored advisory is justified in docs/ci.md.
+        run: |
+          python -m pip install --upgrade pip
+          pip install pip-audit==2.10.1
+          pip-audit -r requirements.txt --desc on \
+            --ignore-vuln PYSEC-2026-4298 \
+            --ignore-vuln PYSEC-2026-1325
+
+      - name: Client dependencies audit (npm audit)
+        working-directory: apps/client
+        run: npm audit --audit-level=high
+
+      - name: Root tooling audit (npm audit)
+        run: npm audit --audit-level=high
+
+      - name: Secret scan (Trivy)
+        run: |
+          docker run --rm \
+            -v "$PWD:/repo:ro" \
+            "$TRIVY_IMAGE" fs /repo \
+            --scanners secret \
+            --skip-dirs "**/node_modules" \
+            --exit-code 1 \
+            --no-progress
+
+  # ---------------------------------------------------------------------------
+  # 3. Docker images: built only if tests and security gates pass
+  # ---------------------------------------------------------------------------
+  images:
+    name: Docker build + image scan
     runs-on: ubuntu-latest
 
     needs:
       - api
       - client
+      - security
+
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - api
+          - client
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build production image
+        run: |
+          docker build \
+            -f apps/${{ matrix.service }}/Dockerfile.prod \
+            -t time-manager-${{ matrix.service }}:ci \
+            apps/${{ matrix.service }}
+
+      - name: Scan image (Trivy, fails on fixable CRITICAL)
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            "$TRIVY_IMAGE" image \
+            --severity CRITICAL \
+            --ignore-unfixed \
+            --exit-code 1 \
+            --no-progress \
+            time-manager-${{ matrix.service }}:ci
+
+      - name: Image report (HIGH and CRITICAL, informational)
+        if: always()
+        run: |
+          {
+            echo "## Image scan: ${{ matrix.service }}"
+            echo '```'
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              "$TRIVY_IMAGE" image \
+              --severity HIGH,CRITICAL \
+              --no-progress \
+              --format table \
+              time-manager-${{ matrix.service }}:ci || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------
+  # 4. Full stack smoke test
+  # ---------------------------------------------------------------------------
+  compose:
+    name: Docker Compose validation
+    runs-on: ubuntu-latest
+
+    needs:
+      - images
 
     steps:
       - name: Checkout
@@ -105,16 +249,13 @@ jobs:
           cp apps/client/.env.example apps/client/.env
 
       - name: Validate Docker Compose
-        run: |
-          docker compose config --quiet
+        run: docker compose config --quiet
 
       - name: Build images
-        run: |
-          docker compose build
+        run: docker compose build
 
       - name: Start stack
-        run: |
-          docker compose up -d --wait
+        run: docker compose up -d --wait
 
       - name: Show logs on failure
         if: failure()
@@ -124,5 +265,4 @@ jobs:
 
       - name: Stop stack
         if: always()
-        run: |
-          docker compose down -v
+        run: docker compose down -v
