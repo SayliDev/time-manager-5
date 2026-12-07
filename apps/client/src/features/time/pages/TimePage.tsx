@@ -5,12 +5,12 @@ import { useWeekly } from '@/features/dashboard/hooks/useWeekly';
 import { EntriesTable } from '@/features/time/components/EntriesTable';
 import { WEEKLY_TARGET_HOURS } from '@/features/time/constants/weeklyRows';
 import { useTimeEntries } from '@/features/time/hooks/useTimeEntries';
+import { useTimeSummary } from '@/features/time/hooks/useTimeSummary';
 import { useUsers } from '@/features/users/hooks/useUsers';
 import { fullName, isManagerRole } from '@/features/users/lib/names';
 import { ChartSkeleton } from '@/shared/charts/ChartSkeleton';
 import { HoursBarChart } from '@/shared/charts/HoursBarChart';
 import { formatDecimal, formatHours } from '@/shared/lib/format';
-import { DemoBadge } from '@/shared/ui/DemoBadge';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { SkeletonSwap } from '@/shared/ui/SkeletonSwap';
 import { StatCard, StatCardSkeleton } from '@/shared/ui/StatCard';
@@ -86,6 +86,7 @@ export function TimePage() {
   const entriesQuery = useTimeEntries(selectedId, period.from, period.to);
   const dailyQuery = useDaily(selectedId, period.from, period.to);
   const weeklyQuery = useWeekly(selectedId, period.from, period.to);
+  const summaryQuery = useTimeSummary(selectedId, period.from, period.to);
 
   const entries = entriesQuery.data ?? [];
   const weeklyRows = (weeklyQuery.data ?? []).map(toWeeklySummaryRow);
@@ -93,10 +94,8 @@ export function TimePage() {
     `transition-opacity duration-300 ${isPlaceholderData ? 'opacity-50' : 'opacity-100'}`;
 
   const person = users.find((u) => u.id === selectedId);
-  const total = entries.reduce((sum, e) => sum + e.hours, 0);
-  const lateCount = entries.filter((e) => e.status === 'late').length;
-  const missing = entries.filter((e) => e.status === 'missing').length;
-  const anomalies = lateCount + missing;
+  const summary = summaryQuery.data;
+  const anomalies = summary ? summary.late_count + summary.missing_count : 0;
 
   return (
     <>
@@ -219,10 +218,10 @@ export function TimePage() {
 
       <section
         aria-label='Résumé de la période'
-        className={dimmed(entriesQuery.isPlaceholderData)}
+        className={dimmed(summaryQuery.isPlaceholderData)}
       >
         <SkeletonSwap
-          isLoading={entriesQuery.isPending}
+          isLoading={summaryQuery.isPending}
           skeleton={
             <div className={statsGridClassName}>
               <StatCardSkeleton />
@@ -234,34 +233,30 @@ export function TimePage() {
         >
           <div className={statsGridClassName}>
             <StatCard
-              badge={<DemoBadge />}
-              hint='sur 8 jours'
+              hint='sur la période'
               icon={Clock}
               label='Total travaillé'
               tone='accent'
-              value={formatHours(total)}
+              value={formatHours(summary?.total_hours ?? 0)}
             />
             <StatCard
-              badge={<DemoBadge />}
-              delta={4.1}
+              delta={summary?.avg_weekly_hours_delta}
               hint='vs objectif'
               icon={Calendar}
               label='Moyenne / semaine'
               tone='success'
               unit='h'
-              value={formatDecimal((total / 8) * 5)}
+              value={formatDecimal(summary?.avg_weekly_hours ?? 0)}
             />
             <StatCard
-              badge={<DemoBadge />}
-              hint={`objectif ${WEEKLY_TARGET_HOURS} h`}
+              hint='au-delà de l’objectif'
               icon={Clock}
               label='Heures sup.'
               tone='warning'
               unit='h'
-              value='3,2'
+              value={formatDecimal(summary?.overtime_hours ?? 0)}
             />
             <StatCard
-              badge={<DemoBadge />}
               hint='retards + oublis'
               icon={TriangleExclamation}
               label='Anomalies'
@@ -281,7 +276,6 @@ export function TimePage() {
             <div>
               <div className='flex items-center gap-2'>
                 <Card.Title>Détail des heures</Card.Title>
-                <DemoBadge />
               </div>
               <Card.Description>
                 Présentiel vs télétravail · vue quotidienne ou hebdomadaire
