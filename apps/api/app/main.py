@@ -14,6 +14,11 @@ from app.routers.password_reset import router as password_reset_router
 from app.routers.time import router as time_router
 from app.routers.kpi import router as kpi_router
 from app.routers.teams import router as teams_router
+from app.routers.absence import router as absence_router
+from app.routers.home_office import manager_router as home_office_manager_router
+from app.routers.home_office import router as home_office_router
+from app.routers.holiday import manager_router as holiday_manager_router
+from app.routers.holiday import router as holiday_router
 
 # -----------------------------------------------------------------------------
 # Application
@@ -49,6 +54,11 @@ app.include_router(register_router)
 app.include_router(time_router)
 app.include_router(kpi_router)
 app.include_router(teams_router)
+app.include_router(absence_router)
+app.include_router(home_office_router)
+app.include_router(home_office_manager_router)
+app.include_router(holiday_router)
+app.include_router(holiday_manager_router)
 # -----------------------------------------------------------------------------
 # Constantes
 # -----------------------------------------------------------------------------
