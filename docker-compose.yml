@@ -14,6 +14,7 @@ services:
       - ./database/init/01-schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./database/init/10-time-api.sql:/docker-entrypoint-initdb.d/10-time-api.sql:ro
       - ./database/init/11-team-managers.sql:/docker-entrypoint-initdb.d/11-team-managers.sql:ro
+      - ./database/init/12-password-renewal.sql:/docker-entrypoint-initdb.d/12-password-renewal.sql:ro
       - ./database/seeds/02-donnees-test.sql:/docker-entrypoint-initdb.d/02-donnees-test.sql:ro
       - ./database/seeds/04-varier-horaires.sql:/docker-entrypoint-initdb.d/04-varier-horaires.sql:ro
       - ./database/seeds/06-scenarios-presence.sql:/docker-entrypoint-initdb.d/06-scenarios-presence.sql:ro
