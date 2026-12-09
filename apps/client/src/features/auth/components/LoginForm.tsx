@@ -12,6 +12,7 @@ import {
   TextField,
 } from '@heroui/react';
 import { useLogin } from '@/features/auth/hooks/useLogin';
+import { PasswordExpiredError } from '@/features/auth/api/authApi';
 import { ApiError } from '@/shared/api/client';
 import { Brand } from '@/shared/branding/Brand';
 import { ThemeToggle } from '@/theme/ThemeToggle';
@@ -57,6 +58,7 @@ export default function LoginForm() {
       },
       {
         onError: (error) => {
+          if (error instanceof PasswordExpiredError) return;
           if (error instanceof ApiError && error.status === 401) {
             setFieldErrors({
               email: 'Email ou mot de passe incorrect.',

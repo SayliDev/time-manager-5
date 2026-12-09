@@ -39,6 +39,7 @@ def microsoft_login():
     auth_url = microsoft_app.get_authorization_request_url(
         SCOPES,
         redirect_uri=REDIRECT_URI,
+        prompt="select_account",
     )
 
     return RedirectResponse(auth_url)
