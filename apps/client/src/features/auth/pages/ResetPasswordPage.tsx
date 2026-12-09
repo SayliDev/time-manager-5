@@ -27,6 +27,7 @@ import { Brand } from '@/shared/branding/Brand';
 import { ThemeToggle } from '@/theme/ThemeToggle';
 
 const RESET_TOKEN_KEY = 'tm-reset-token';
+const EXPIRED_PASSWORD_KEY = 'tm-password-expired';
 const TOKEN_MAX_LENGTH = 200;
 
 type FieldErrors = {
@@ -44,6 +45,15 @@ function rememberToken(token: string) {
 
 function forgetToken() {
   sessionStorage.removeItem(RESET_TOKEN_KEY);
+  sessionStorage.removeItem(EXPIRED_PASSWORD_KEY);
+}
+
+function passwordExpiredVisit(queryToken: string | null): boolean {
+  if (queryToken) {
+    sessionStorage.removeItem(EXPIRED_PASSWORD_KEY);
+    return false;
+  }
+  return sessionStorage.getItem(EXPIRED_PASSWORD_KEY) === '1';
 }
 
 function resetFailure(error: unknown): string {
@@ -120,6 +130,7 @@ export default function ResetPasswordPage() {
   const navigate = useNavigate();
   const queryToken = params.get('token');
   const [token, setToken] = useState(() => queryToken || readStoredToken());
+  const [expiredPassword] = useState(() => passwordExpiredVisit(queryToken));
 
   if (queryToken && queryToken !== token) {
     setToken(queryToken);
@@ -141,10 +152,22 @@ export default function ResetPasswordPage() {
     );
   }, [location.hash, location.pathname, location.search, navigate, queryToken]);
 
-  return <ResetPasswordForm key={token} token={token} />;
+  return (
+    <ResetPasswordForm
+      expiredPassword={expiredPassword}
+      key={token}
+      token={token}
+    />
+  );
 }
 
-function ResetPasswordForm({ token }: { token: string }) {
+function ResetPasswordForm({
+  token,
+  expiredPassword,
+}: {
+  token: string;
+  expiredPassword: boolean;
+}) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [password, setPassword] = useState('');
@@ -249,7 +272,9 @@ function ResetPasswordForm({ token }: { token: string }) {
           ) : (
             <>
               <p className='mt-2 text-sm text-muted'>
-                Choisissez un mot de passe pour votre compte.
+                {expiredPassword
+                  ? 'La durée de votre mot de passe est expirée. Veuillez saisir un nouveau mot de passe.'
+                  : 'Choisissez un mot de passe pour votre compte.'}
               </p>
 
               <Form

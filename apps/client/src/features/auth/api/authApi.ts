@@ -1,22 +1,53 @@
-import { formBody, request } from '@/shared/api/client';
+import { formBody, request, ApiError } from '@/shared/api/client';
 import type { LoginCredentials, TokenResponse } from '@/features/auth/types';
 import { toUser, type UserDto } from '@/features/users/api/usersApi';
 import type { User } from '@/features/users/types';
 
+const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8001';
+
+export class PasswordExpiredError extends Error {
+  readonly resetToken: string;
+
+  constructor(resetToken: string) {
+    super('Mot de passe expiré');
+    this.name = 'PasswordExpiredError';
+    this.resetToken = resetToken;
+  }
+}
+
 export async function login(
   credentials: LoginCredentials,
 ): Promise<TokenResponse> {
-  return request<TokenResponse>('/api/auth/login', {
+  const response = await fetch(`${API_URL}/api/auth/login`, {
     method: 'POST',
-    auth: false,
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: formBody({
       username: credentials.email,
       password: credentials.password,
     }),
   });
+  const data: unknown = await response.json().catch(() => null);
+  const detail =
+    typeof data === 'object' && data !== null && 'detail' in data
+      ? data.detail
+      : null;
+  if (
+    response.status === 403 &&
+    typeof detail === 'object' &&
+    detail !== null &&
+    'code' in detail &&
+    detail.code === 'password_expired' &&
+    'reset_token' in detail &&
+    typeof detail.reset_token === 'string'
+  ) {
+    throw new PasswordExpiredError(detail.reset_token);
+  }
+  if (!response.ok) {
+    const message =
+      typeof detail === 'string' ? detail : 'Identifiants invalides';
+    throw new ApiError(response.status, message);
+  }
+  return data as TokenResponse;
 }
 
 export async function getMe(): Promise<User> {

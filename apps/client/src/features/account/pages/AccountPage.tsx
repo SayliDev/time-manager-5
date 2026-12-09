@@ -2,6 +2,12 @@ import { Button, Card, Chip } from '@heroui/react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
 import { authQueryKeys, getMyManagers, requestPasswordReset } from '@/features/auth/api/authApi';
+import {
+  countdownLabel,
+  fetchRenewalMonths,
+  passwordRenewalDays,
+  renewalKey,
+} from '@/features/settings/passwordRenewal';
 import { formatDateTime } from '@/shared/lib/format';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { UserAvatar } from '@/shared/ui/UserAvatar';
@@ -12,6 +18,15 @@ const capitalizeName = (name: string) =>
 export function AccountPage() {
   const { data: user, isPending, isError, refetch } = useCurrentUser();
   const reset = useMutation({ mutationFn: requestPasswordReset });
+  const renewal = useQuery({
+    queryKey: renewalKey,
+    queryFn: fetchRenewalMonths,
+    enabled: Boolean(user),
+  });
+  const days =
+    user?.passwordSetAt && renewal.data
+      ? passwordRenewalDays(user.passwordSetAt, renewal.data)
+      : null;
 
   const managers = useQuery({
     queryKey: [...authQueryKeys.session, 'managers', user?.id],
@@ -87,6 +102,22 @@ export function AccountPage() {
                     Dernière définition : {formatDateTime(user.passwordSetAt)}
                   </Chip.Label>
                 </Chip>
+                {renewal.isError ? (
+                  <p className='mt-2 text-sm text-danger' role='alert'>
+                    Impossible de calculer le délai de renouvellement.
+                  </p>
+                ) : days === null ? (
+                  <p className='mt-3 text-sm text-muted'>
+                    Le décompte commence à la date du prochain changement de mot de passe.
+                  </p>
+                ) : (
+                  <p className='mt-3 text-sm font-medium tabular-nums'>
+                    {countdownLabel(days)}
+                    {days > 0 ? (
+                      <span className='font-normal text-muted'> avant changement de mot de passe</span>
+                    ) : null}
+                  </p>
+                )}
                 <p className='mt-2 text-sm text-muted'>Recevez un lien sur votre boîte mail pour choisir un nouveau mot de passe. Ce lien est valable 24 heures.</p>
               </div>
               <Button className='h-auto min-h-10 whitespace-normal py-2' isDisabled={reset.isPending || reset.isSuccess} onPress={() => reset.mutate()}>

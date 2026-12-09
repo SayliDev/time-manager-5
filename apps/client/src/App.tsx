@@ -8,6 +8,7 @@ import MicrosoftCallbackPage from '@/features/auth/pages/MicrosoftCallbackPage';
 import { EmployeeDashboardPage } from '@/features/dashboard/pages/EmployeeDashboardPage';
 import { ManagerDashboardPage } from '@/features/dashboard/pages/ManagerDashboardPage';
 import { TimePage } from '@/features/time/pages/TimePage';
+import { SettingsPage } from '@/features/settings/pages/SettingsPage';
 import { TeamsPage } from '@/features/teams/pages/TeamsPage';
 import { isManagerRole } from '@/features/users/lib/names';
 import { UsersPage } from '@/features/users/pages/UsersPage';
@@ -39,6 +40,7 @@ export default function App() {
               path='reports'
               element={<PlaceholderPage title='Rapports & KPIs' />}
             />
+            <Route path='settings' element={<SettingsPage />} />
             <Route
               path='profile'
               element={<AccountPage />}
