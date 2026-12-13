@@ -85,6 +85,18 @@ Ces choix sont des valeurs initiales en attente de validation métier :
   le compte présent.
 - `leave_absence` contient les périodes de congé inclusives. Les weekends
   sont également off, sans calendrier de jours fériés.
+- `contract.home_office` vaut `Y` ou `N` (`N` par défaut). `contract.day_week`
+  est le nombre de jours de télétravail par semaine, de 0 à 7, 0 par défaut.
+- `leave_home_office` contient un jour de télétravail par ligne. Seuls les
+  jours ouvrés comptent dans le quota `day_week`, et seulement si
+  `home_office` vaut `Y`. `validated_by` et `validate_date` restent vides
+  tant qu'un manager n'a pas validé ce jour.
+- `contract.holiday_by_year` est le nombre de jours de congés par année civile,
+  35 par défaut.
+- `holiday` contient les périodes de congés continues. Les jours ouvrés de
+  l'année comptent dans `holiday_by_year`. Ces périodes sont fusionnées aux
+  congés du tableau de bord. `validated_by` et `validate_date` valident la
+  période entière.
 - L'objectif du résumé est un objectif entier pour chaque semaine intersectée,
   sans proratisation des semaines partielles.
 - Les tendances portent sur six périodes, comparées sur le même nombre de
@@ -104,6 +116,32 @@ est conservé et exposé sous le nom `mode` dans les réponses.
 Les contrats existants reçoivent les valeurs par défaut ; les congés sont
 vides tant qu'ils ne sont pas renseignés.
 
+Pour le télétravail, exécuter `database/migrations/003-home-office.sql`, puis
+`database/migrations/004-holiday.sql` et `database/migrations/005-validation.sql`.
+Elles sont réexécutables. Les installations neuves appliquent
+`database/init/12-home-office.sql` et `database/init/13-holiday.sql`.
+
 Les lectures historiques utilisent les rattachements actuels à la date de fin
-demandée, et non une reconstruction des droits pour chaque jour. Aucun
-endpoint de gestion des congés n'est ajouté dans ce périmètre.
+demandée, et non une reconstruction des droits pour chaque jour.
+
+## Absences
+
+Le compte connecté gère ses propres jours sur `/api/me`. Le télétravail se
+prévoit pour la semaine suivante. Un manager valide chaque jour de télétravail
+et chaque période continue de congés.
+
+- `GET /api/me/absences?year=2026` retourne les quotas du contrat et les jours
+  déjà posés. Chaque jour porte `validated`.
+- `GET /api/me/home-office?year=2026`, `POST /api/me/home-office` et
+  `DELETE /api/me/home-office/{date}` lisent, posent ou retirent un jour de
+  télétravail. Le quota est le nombre de jours ouvrés de la semaine ISO.
+- `GET /api/me/holidays?year=2026`, `POST /api/me/holidays` et
+  `DELETE /api/me/holidays/{date}` lisent, posent ou retirent un jour de congé.
+  Les jours collés forment une seule période. L'étendre ou la découper la remet
+  en attente.
+- `GET /api/home-office/requests?year=2026` et
+  `POST /api/home-office/{id_leave}/validate` listent et valident les jours de
+  l'équipe.
+- `GET /api/holidays/requests?year=2026` et
+  `POST /api/holidays/{id_holiday}/validate` listent et valident les périodes
+  de congés. Un manager ne valide pas sa propre demande.

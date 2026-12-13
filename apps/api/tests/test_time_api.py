@@ -302,8 +302,11 @@ def test_scope_loads_timekeeping_only_for_accessible_users():
         "contracts": contracts,
         "leaves": leaves,
     }
-    for call in conn.execute.call_args_list[2:]:
-        assert call.args[1] == ([3],)
+    sessions_call, contracts_call, leaves_call = conn.execute.call_args_list[2:]
+    assert sessions_call.args[1] == ([3],)
+    assert contracts_call.args[1] == ([3],)
+    assert "FROM holiday" in leaves_call.args[0]
+    assert leaves_call.args[1] == ([3], [3])
 
 
 def test_scope_since_bounds_sessions_and_leaves():
@@ -325,4 +328,10 @@ def test_scope_since_bounds_sessions_and_leaves():
     assert sessions_call.args[1] == ([3], instant("2026-10-03T22:00:00Z"))
     assert contracts_call.args[1] == ([3],)
     assert "end_date >= %s" in leaves_call.args[0]
-    assert leaves_call.args[1] == ([3], date(2026, 10, 5))
+    assert "FROM holiday" in leaves_call.args[0]
+    assert leaves_call.args[1] == (
+        [3],
+        date(2026, 10, 5),
+        [3],
+        date(2026, 10, 5),
+    )
