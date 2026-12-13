@@ -18,3 +18,7 @@ export type ResetPasswordResult = {
   accessToken: string;
   tokenType: string;
 };
+
+export type ForgotPasswordResult = {
+  message: string;
+};
