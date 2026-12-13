@@ -33,18 +33,15 @@ interface ResetPasswordFormProps {
   token: string;
 }
 
-const INVALID_LINK_MESSAGE =
-  'Ce lien est invalide ou a expiré. Demandez un nouveau lien à votre manager.';
-
 export default function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   const resetPassword = useResetPassword();
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [linkError, setLinkError] = useState<string | null>(null);
+  const [isLinkInvalid, setIsLinkInvalid] = useState(false);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFieldErrors({});
-    setLinkError(null);
+    setIsLinkInvalid(false);
 
     const formData = new FormData(event.currentTarget);
     const newPassword = String(formData.get('newPassword') ?? '');
@@ -75,7 +72,7 @@ export default function ResetPasswordForm({ token }: ResetPasswordFormProps) {
       {
         onError: (error) => {
           if (error instanceof ApiError && error.status === 400) {
-            setLinkError(INVALID_LINK_MESSAGE);
+            setIsLinkInvalid(true);
             return;
           }
 
@@ -115,8 +112,7 @@ export default function ResetPasswordForm({ token }: ResetPasswordFormProps) {
               <Alert.Content>
                 <Alert.Title>Lien incomplet</Alert.Title>
                 <Alert.Description>
-                  Ouvrez le lien reçu par email ou demandez un nouveau lien à
-                  votre manager.
+                  Ouvrez le lien reçu par email ou demandez un nouveau lien.
                 </Alert.Description>
               </Alert.Content>
             </Alert>
@@ -127,27 +123,43 @@ export default function ResetPasswordForm({ token }: ResetPasswordFormProps) {
                 fullWidth: true,
                 size: 'lg',
               })}
-              to='/'
+              to='/forgot-password'
             >
-              Retour à la connexion
+              Demander un nouveau lien
             </RouterLink>
+
+            <p className='mt-6 text-center text-xs text-muted'>
+              <RouterLink
+                className='font-medium text-accent underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+                to='/'
+              >
+                Retour à la connexion
+              </RouterLink>
+            </p>
           </>
         ) : (
           <>
             <h1 className='text-3xl font-semibold tracking-tight'>
-              Choisir un mot de passe
+              Choisir un nouveau mot de passe
             </h1>
             <p className='mt-2 text-sm text-muted'>
-              Définissez votre mot de passe pour activer votre compte et accéder
-              à votre espace.
+              Définissez votre mot de passe pour accéder à votre espace.
             </p>
 
-            {linkError ? (
+            {isLinkInvalid ? (
               <Alert className='mt-6' status='danger'>
                 <Alert.Indicator />
                 <Alert.Content>
                   <Alert.Title>Lien invalide ou expiré</Alert.Title>
-                  <Alert.Description>{linkError}</Alert.Description>
+                  <Alert.Description>
+                    Ce lien est invalide ou a expiré.{' '}
+                    <RouterLink
+                      className='font-medium underline underline-offset-4 focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+                      to='/forgot-password'
+                    >
+                      Demander un nouveau lien
+                    </RouterLink>
+                  </Alert.Description>
                 </Alert.Content>
               </Alert>
             ) : null}
