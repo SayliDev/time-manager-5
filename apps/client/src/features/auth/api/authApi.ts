@@ -1,11 +1,20 @@
 import { formBody, request } from '@/shared/api/client';
 import type {
+  ForgotPasswordResult,
   LoginCredentials,
   ResetPasswordResult,
   TokenResponse,
 } from '@/features/auth/types';
 import { toUser, type UserDto } from '@/features/users/api/usersApi';
 import type { User } from '@/features/users/types';
+
+interface ForgotPasswordDto {
+  email: string;
+}
+
+interface ForgotPasswordResponseDto {
+  message: string;
+}
 
 interface ResetPasswordDto {
   token: string;
@@ -16,6 +25,14 @@ interface ResetPasswordResponseDto {
   message: string;
   access_token: string;
   token_type: string;
+}
+
+function toForgotPasswordResult(
+  dto: ForgotPasswordResponseDto,
+): ForgotPasswordResult {
+  return {
+    message: dto.message,
+  };
 }
 
 function toResetPasswordResult(
@@ -42,6 +59,26 @@ export async function login(
       password: credentials.password,
     }),
   });
+}
+
+export async function requestPasswordReset(
+  email: string,
+): Promise<ForgotPasswordResult> {
+  const payload: ForgotPasswordDto = { email };
+
+  const response = await request<ForgotPasswordResponseDto>(
+    '/api/auth/forgot-password',
+    {
+      method: 'POST',
+      auth: false,
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    },
+  );
+
+  return toForgotPasswordResult(response);
 }
 
 export async function resetPassword(

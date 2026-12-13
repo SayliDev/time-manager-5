@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { RequireAuth } from '@/features/auth/components/RequireAuth';
 import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
+import ForgotPasswordPage from '@/features/auth/pages/ForgotPasswordPage';
 import LoginPage from '@/features/auth/pages/LoginPage';
 import MicrosoftCallbackPage from '@/features/auth/pages/MicrosoftCallbackPage';
 import ResetPasswordPage from '@/features/auth/pages/ResetPasswordPage';
@@ -27,6 +28,7 @@ export default function App() {
       <Routes>
         <Route path='/' element={<LoginPage />} />
         <Route path='/auth/callback' element={<MicrosoftCallbackPage />} />
+        <Route path='/forgot-password' element={<ForgotPasswordPage />} />
         <Route path='/reset-password' element={<ResetPasswordPage />} />
         <Route element={<RequireAuth />}>
           <Route path='/dashboard' element={<AppShell />}>
