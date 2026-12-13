@@ -1,12 +1,13 @@
 import { Clock, Persons, Pulse, TriangleExclamation } from '@gravity-ui/icons';
-import { useDemoPresence, useKpis } from '@/data/mockQueries';
+import { useDashboardKpis } from '@/features/dashboard/hooks/useDashboardKpis';
+import type { DashboardPeriod } from '@/features/dashboard/types';
 import { isManagerRole } from '@/features/users/lib/names';
 import type { User } from '@/features/users/types';
-import { DemoBadge } from '@/shared/ui/DemoBadge';
 import { SkeletonSwap } from '@/shared/ui/SkeletonSwap';
 import { StatCard, StatCardSkeleton } from '@/shared/ui/StatCard';
 
 interface DashboardKpisProps {
+  period: DashboardPeriod;
   users: User[];
   isLoading?: boolean;
 }
@@ -15,28 +16,21 @@ const gridClassName =
   'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 3xl:gap-5 4xl:gap-6';
 
 export function DashboardKpis({
+  period,
   users,
   isLoading = false,
 }: DashboardKpisProps) {
-  const kpis = useKpis();
-  const presence = useDemoPresence();
+  const kpis = useDashboardKpis(period);
 
-  const attendance = kpis.data?.find((k) => k.id === 'attendance');
-  const avgHours = kpis.data?.find((k) => k.id === 'avgHours');
-  const alerts = (presence.data ?? []).filter(
-    (u) => u.presence === 'late' || u.presence === 'absent',
-  ).length;
+  const attendance = kpis.data?.attendance;
+  const avgHours = kpis.data?.avgHours;
+  const alerts = kpis.data?.alerts ?? 0;
   const managers = users.filter((u) => isManagerRole(u.role)).length;
 
-  const loading =
-    isLoading ||
-    kpis.isPending ||
-    presence.isPending ||
-    !attendance ||
-    !avgHours;
+  const loading = isLoading || kpis.isPending || !attendance || !avgHours;
 
   return (
-    <section aria-label='Indicateurs clés'>
+    <section aria-busy={kpis.isPlaceholderData} aria-label='Indicateurs clés'>
       <SkeletonSwap
         isLoading={loading}
         skeleton={
@@ -49,9 +43,12 @@ export function DashboardKpis({
         }
       >
         {attendance && avgHours ? (
-          <div className={gridClassName}>
+          <div
+            className={`${gridClassName} transition-opacity duration-300 ${
+              kpis.isPlaceholderData ? 'opacity-50' : 'opacity-100'
+            }`}
+          >
             <StatCard
-              badge={<DemoBadge />}
               delta={attendance.delta}
               hint='vs période préc.'
               icon={Pulse}
@@ -62,7 +59,6 @@ export function DashboardKpis({
               value={attendance.value}
             />
             <StatCard
-              badge={<DemoBadge />}
               delta={avgHours.delta}
               hint='vs période préc.'
               icon={Clock}
@@ -80,7 +76,6 @@ export function DashboardKpis({
               value={String(users.length)}
             />
             <StatCard
-              badge={<DemoBadge />}
               hint='retards + absences'
               icon={TriangleExclamation}
               label='Alertes'

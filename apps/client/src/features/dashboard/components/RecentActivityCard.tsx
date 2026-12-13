@@ -1,28 +1,43 @@
 import { Card, Skeleton } from '@heroui/react';
-import { getUser } from '@/data/mock';
-import { useActivity } from '@/data/mockQueries';
+import { useMemo } from 'react';
+import { useDashboardActivity } from '@/features/dashboard/hooks/useDashboardActivity';
+import { useUsers } from '@/features/users/hooks/useUsers';
 import { fullName } from '@/features/users/lib/names';
-import { DemoBadge } from '@/shared/ui/DemoBadge';
 import { SkeletonSwap } from '@/shared/ui/SkeletonSwap';
 import { UserAvatar } from '@/shared/ui/UserAvatar';
 
 const LINE_WIDTHS = ['w-4/5', 'w-3/5', 'w-11/12', 'w-2/3', 'w-3/4', 'w-1/2'];
 
 export function RecentActivityCard() {
-  const { data: activity, isPending } = useActivity();
+  const { data: activity = [], isPending: activityLoading } =
+    useDashboardActivity();
+  const { data: users = [], isPending: usersLoading } = useUsers();
+
+  const usersById = useMemo(
+    () => new Map(users.map((user) => [user.id, user])),
+    [users],
+  );
+
+  const visibleItems = useMemo(
+    () =>
+      activity.flatMap((item) => {
+        const user = usersById.get(item.userId);
+        return user ? [{ item, user }] : [];
+      }),
+    [activity, usersById],
+  );
+
+  const isLoading = activityLoading || usersLoading;
 
   return (
     <Card>
       <Card.Header>
-        <div className='flex items-center justify-between gap-2'>
-          <Card.Title>Activité récente</Card.Title>
-          <DemoBadge />
-        </div>
+        <Card.Title>Activité récente</Card.Title>
         <Card.Description>Derniers pointages et alertes</Card.Description>
       </Card.Header>
       <Card.Content>
         <SkeletonSwap
-          isLoading={isPending}
+          isLoading={isLoading}
           skeleton={
             <ol className='flex flex-col gap-4'>
               {LINE_WIDTHS.map((width, i) => (
@@ -37,32 +52,36 @@ export function RecentActivityCard() {
             </ol>
           }
         >
-          <ol className='flex flex-col gap-4'>
-            {activity?.map((item) => {
-              const user = getUser(item.userId);
-              if (!user) return null;
-              const tone =
-                item.type === 'alert'
-                  ? 'text-warning'
-                  : item.type === 'departure'
-                    ? 'text-muted'
-                    : 'text-success';
-              return (
-                <li className='flex items-start gap-3' key={item.id}>
-                  <UserAvatar size='sm' user={user} />
-                  <div className='min-w-0 flex-1'>
-                    <p className='text-sm'>
-                      <span className='font-medium'>{fullName(user)}</span>{' '}
-                      <span className='text-muted'>{item.label}</span>
-                    </p>
-                    <p className={`tabular mt-0.5 text-xs ${tone}`}>
-                      {item.time}
-                    </p>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
+          {visibleItems.length > 0 ? (
+            <ol className='flex flex-col gap-4'>
+              {visibleItems.map(({ item, user }) => {
+                const tone =
+                  item.type === 'alert'
+                    ? 'text-warning'
+                    : item.type === 'departure'
+                      ? 'text-muted'
+                      : 'text-success';
+                return (
+                  <li className='flex items-start gap-3' key={item.id}>
+                    <UserAvatar size='sm' user={user} />
+                    <div className='min-w-0 flex-1'>
+                      <p className='text-sm'>
+                        <span className='font-medium'>{fullName(user)}</span>{' '}
+                        <span className='text-muted'>{item.label}</span>
+                      </p>
+                      <p className={`tabular mt-0.5 text-xs ${tone}`}>
+                        {item.time}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <p className='py-6 text-center text-sm text-muted'>
+              Aucune activité récente.
+            </p>
+          )}
         </SkeletonSwap>
       </Card.Content>
     </Card>

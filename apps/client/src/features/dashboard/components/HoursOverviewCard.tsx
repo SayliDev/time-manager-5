@@ -1,9 +1,8 @@
 import { Card } from '@heroui/react';
-import { useHours } from '@/data/mockQueries';
+import { useDashboardHours } from '@/features/dashboard/hooks/useDashboardHours';
 import type { DashboardPeriod } from '@/features/dashboard/types';
 import { ChartSkeleton } from '@/shared/charts/ChartSkeleton';
 import { HoursBarChart } from '@/shared/charts/HoursBarChart';
-import { DemoBadge } from '@/shared/ui/DemoBadge';
 import { SkeletonSwap } from '@/shared/ui/SkeletonSwap';
 
 interface HoursOverviewCardProps {
@@ -11,19 +10,16 @@ interface HoursOverviewCardProps {
 }
 
 export function HoursOverviewCard({ period }: HoursOverviewCardProps) {
-  const { data, isPending, isPlaceholderData } = useHours(period);
+  const { data, isPending, isPlaceholderData } = useDashboardHours(period);
 
   return (
     <Card className='lg:col-span-2'>
       <Card.Header>
-        <div className='flex items-center justify-between gap-2'>
-          <Card.Title>
-            {period === 'week'
-              ? 'Présentiel vs télétravail'
-              : 'Présentiel vs télétravail (mois)'}
-          </Card.Title>
-          <DemoBadge />
-        </div>
+        <Card.Title>
+          {period === 'week'
+            ? 'Présentiel vs télétravail'
+            : 'Présentiel vs télétravail (mois)'}
+        </Card.Title>
         <Card.Description>
           Comparaison des heures moyennes{' '}
           {period === 'week' ? 'par jour' : 'par semaine'} · objectif en

@@ -11,6 +11,7 @@ const presenceMap: Record<PresenceStatus, { label: string; color: ChipColor }> =
     present: { label: 'Présent', color: 'success' },
     remote: { label: 'Télétravail', color: 'accent' },
     late: { label: 'En retard', color: 'warning' },
+    pending: { label: 'En attente', color: 'default' },
     absent: { label: 'Absent', color: 'danger' },
     off: { label: 'Congé', color: 'default' },
   };
