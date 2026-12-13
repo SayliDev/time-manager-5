@@ -6,7 +6,6 @@ import {
   Description,
   FieldError,
   Form,
-  Input,
   Label,
   TextField,
   buttonVariants,
@@ -22,6 +21,7 @@ import {
 } from '@/features/auth/lib/passwordValidation';
 import { ApiError } from '@/shared/api/client';
 import { Brand } from '@/shared/branding/Brand';
+import { PasswordInput } from '@/shared/ui/PasswordInput';
 import { ThemeToggle } from '@/theme/ThemeToggle';
 
 type FieldErrors = {
@@ -178,7 +178,7 @@ export default function ResetPasswordForm({ token }: ResetPasswordFormProps) {
                 <Label className='after:content-none'>
                   Nouveau mot de passe
                 </Label>
-                <Input
+                <PasswordInput
                   autoComplete='new-password'
                   name='newPassword'
                   placeholder='Votre nouveau mot de passe'
@@ -205,7 +205,7 @@ export default function ResetPasswordForm({ token }: ResetPasswordFormProps) {
                 <Label className='after:content-none'>
                   Confirmer le mot de passe
                 </Label>
-                <Input
+                <PasswordInput
                   autoComplete='new-password'
                   name='confirmPassword'
                   placeholder='Confirmez votre mot de passe'

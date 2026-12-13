@@ -14,6 +14,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { useLogin } from '@/features/auth/hooks/useLogin';
 import { ApiError } from '@/shared/api/client';
 import { Brand } from '@/shared/branding/Brand';
+import { PasswordInput } from '@/shared/ui/PasswordInput';
 import { ThemeToggle } from '@/theme/ThemeToggle';
 import MicrosoftSignInButton from './MicrosoftSignInButton';
 
@@ -139,7 +140,7 @@ export default function LoginForm() {
                 Mot de passe oublié ?
               </RouterLink>
             </div>
-            <Input
+            <PasswordInput
               autoComplete='current-password'
               name='password'
               placeholder='Votre mot de passe'
