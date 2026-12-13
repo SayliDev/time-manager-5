@@ -3,6 +3,7 @@ import { RequireAuth } from '@/features/auth/components/RequireAuth';
 import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
 import LoginPage from '@/features/auth/pages/LoginPage';
 import MicrosoftCallbackPage from '@/features/auth/pages/MicrosoftCallbackPage';
+import ResetPasswordPage from '@/features/auth/pages/ResetPasswordPage';
 import { EmployeeDashboardPage } from '@/features/dashboard/pages/EmployeeDashboardPage';
 import { ManagerDashboardPage } from '@/features/dashboard/pages/ManagerDashboardPage';
 import { TimePage } from '@/features/time/pages/TimePage';
@@ -26,6 +27,7 @@ export default function App() {
       <Routes>
         <Route path='/' element={<LoginPage />} />
         <Route path='/auth/callback' element={<MicrosoftCallbackPage />} />
+        <Route path='/reset-password' element={<ResetPasswordPage />} />
         <Route element={<RequireAuth />}>
           <Route path='/dashboard' element={<AppShell />}>
             <Route index element={<DashboardHome />} />
