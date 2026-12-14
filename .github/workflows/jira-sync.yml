@@ -28,7 +28,7 @@ jobs:
 
       - name: Move ticket
         env:
-          JIRA_BASE_URL: https://epitech-team-msc-2028.atlassian.net
+          JIRA_BASE_URL: https://time-manager-5.atlassian.net
           JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
           JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
           BRANCH: ${{ github.event_name == 'create' && github.event.ref || github.head_ref }}
