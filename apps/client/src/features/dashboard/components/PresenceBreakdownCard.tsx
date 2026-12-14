@@ -1,7 +1,6 @@
 import { Card, Label, ProgressBar, Skeleton } from '@heroui/react';
 import { presenceBars } from '@/features/dashboard/constants/presenceBars';
 import type { PresenceStatus, User } from '@/features/users/types';
-import { DemoBadge } from '@/shared/ui/DemoBadge';
 import { SkeletonSwap } from '@/shared/ui/SkeletonSwap';
 
 interface PresenceBreakdownCardProps {
@@ -15,16 +14,14 @@ export function PresenceBreakdownCard({
   users,
   isLoading = false,
 }: PresenceBreakdownCardProps) {
+  const scopedUsers = users.filter((u) => u.presence !== null);
   const countBy = (status: PresenceStatus) =>
-    users.filter((u) => u.presence === status).length;
+    scopedUsers.filter((u) => u.presence === status).length;
 
   return (
     <Card>
       <Card.Header>
-        <div className='flex items-center justify-between gap-2'>
-          <Card.Title>Répartition du jour</Card.Title>
-          <DemoBadge />
-        </div>
+        <Card.Title>Répartition du jour</Card.Title>
         <Card.Description>Statut de présence de l’équipe</Card.Description>
       </Card.Header>
       <Card.Content>
@@ -52,7 +49,9 @@ export function PresenceBreakdownCard({
           <div className='flex flex-col gap-5'>
             {presenceBars.map(({ key, label, color, swatch }) => {
               const count = countBy(key);
-              const pct = users.length ? (count / users.length) * 100 : 0;
+              const pct = scopedUsers.length
+                ? (count / scopedUsers.length) * 100
+                : 0;
               return (
                 <ProgressBar
                   aria-label={label}
@@ -72,7 +71,7 @@ export function PresenceBreakdownCard({
                       {count}
                       <span className='font-normal text-muted'>
                         {' '}
-                        / {users.length}
+                        / {scopedUsers.length}
                       </span>
                     </span>
                   </div>

@@ -58,3 +58,12 @@ class ResetPasswordRequest(BaseModel):
     @classmethod
     def password_rules(cls, value: str) -> str:
         return check_password_rules(value)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def lowercase_email(cls, value: str) -> str:
+        return value.lower()
