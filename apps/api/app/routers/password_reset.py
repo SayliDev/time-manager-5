@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from app.dependencies import get_current_user
 from app.models.users import ForgotPasswordRequest, ResetPasswordRequest
 from app.services.email_service import build_reset_url, send_password_reset_email
-from app.services.password_reset_service import create_reset_token, reset_password
+from app.services.password_reset_service import create_reset_token, request_password_reset, reset_password
 from app.services.users_service import get_user_by_email
 from core.security import create_access_token
 
@@ -16,6 +16,7 @@ FORGOT_PASSWORD_MESSAGE = (
 
 
 @router.post("/forgot-password")
+@router.post("/auth/forgot-password")
 def forgot_password_endpoint(payload: ForgotPasswordRequest):
     user = get_user_by_email(email=payload.email)
     if user is not None and user.get("desactive_at") is None:
