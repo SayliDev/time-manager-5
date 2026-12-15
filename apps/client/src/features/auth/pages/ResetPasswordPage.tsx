@@ -189,13 +189,14 @@ function ResetPasswordForm({
       : 'Les mots de passe ne correspondent pas.';
 
   const reset = useMutation({
-    mutationFn: resetPassword,
+    mutationFn: ({ token, new_password }: { token: string; new_password: string }) =>
+      resetPassword(token, new_password),
     onSuccess: (data) => {
       setPassword('');
       setConfirmation('');
       forgetToken();
       queryClient.clear();
-      tokenStorage.set(data.access_token);
+      tokenStorage.set(data.accessToken);
     },
   });
 

@@ -1,5 +1,4 @@
 import { formBody, request, ApiError } from '@/shared/api/client';
-import type { LoginCredentials, TokenResponse } from '@/features/auth/types';
 import { toUser, type UserDto } from '@/features/users/api/usersApi';
 import type { User } from '@/features/users/types';
 import type {
@@ -9,18 +8,18 @@ import type {
   TokenResponse,
 } from '@/features/auth/types';
 
-
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8001';
 
 export class PasswordExpiredError extends Error {
   readonly resetToken: string;
 
-constructor(resetToken: string) {
-  super('Mot de passe expiré');
-  this.name = 'PasswordExpiredError';
-  this.resetToken = resetToken;
+  constructor(resetToken: string) {
+    super('Mot de passe expiré');
+    this.name = 'PasswordExpiredError';
+    this.resetToken = resetToken;
+  }
 }
- 
+
 interface ForgotPasswordDto {
   email: string;
 }
@@ -146,17 +145,8 @@ export const authQueryKeys = {
   session: ['auth', 'session'] as const,
 };
 
-export function requestPasswordReset(): Promise<{ message: string }> {
+export function requestAccountPasswordReset(): Promise<{ message: string }> {
   return request('/api/me/password-reset', { method: 'POST' });
-}
-
-export function resetPassword(payload: { token: string; new_password: string }): Promise<TokenResponse & { message: string }> {
-  return request('/api/auth/reset-password', {
-    method: 'POST',
-    auth: false,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
 }
 
 export interface ManagerIdentity {

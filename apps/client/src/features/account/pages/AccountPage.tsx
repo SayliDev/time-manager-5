@@ -1,7 +1,7 @@
 import { Button, Card, Chip } from '@heroui/react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
-import { authQueryKeys, getMyManagers, requestPasswordReset } from '@/features/auth/api/authApi';
+import { authQueryKeys, getMyManagers, requestAccountPasswordReset } from '@/features/auth/api/authApi';
 import {
   countdownLabel,
   fetchRenewalMonths,
@@ -17,7 +17,7 @@ const capitalizeName = (name: string) =>
 
 export function AccountPage() {
   const { data: user, isPending, isError, refetch } = useCurrentUser();
-  const reset = useMutation({ mutationFn: requestPasswordReset });
+  const reset = useMutation({ mutationFn: requestAccountPasswordReset });
   const renewal = useQuery({
     queryKey: renewalKey,
     queryFn: fetchRenewalMonths,
