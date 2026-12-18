@@ -9,7 +9,10 @@ interface EmployeeStatsProps {
   since: string;
   completedToday: number;
   openSessionStart: string | null;
+  today: number;
+  dailyTarget: number | null;
   weekly: number;
+  weeklyTarget: number | null;
   delta: number | undefined;
   isTodayLoading: boolean;
   isLoading: boolean;
@@ -17,29 +20,38 @@ interface EmployeeStatsProps {
 
 export function EmployeeStats({
   since,
+  today,
+  dailyTarget,
   completedToday,
   openSessionStart,
   weekly,
+  weeklyTarget,
   delta,
   isTodayLoading,
   isLoading,
 }: EmployeeStatsProps) {
   return (
     <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-2 3xl:gap-5 4xl:gap-6'>
-      <SkeletonSwap isLoading={isTodayLoading} skeleton={<StatCardSkeleton />}>
-        <TodayStatCard
-          since={since}
-          completedToday={completedToday}
-          openSessionStart={openSessionStart}
-        />
-      </SkeletonSwap>
+      <StatCard
+        hint={[
+          since ? `depuis ${since}` : null,
+          dailyTarget !== null ? `objectif ${formatDecimal(dailyTarget)} h` : null,
+        ].filter(Boolean).join(' · ') || undefined}
+        icon={Clock}
+        label='Aujourd’hui'
+        tone='accent'
+        value={formatHours(today)}
+      />
       <SkeletonSwap
         isLoading={isLoading}
         skeleton={<StatCardSkeleton withDelta />}
       >
         <StatCard
           delta={delta}
-          hint={delta !== undefined ? 'vs semaine dernière' : undefined}
+          hint={[
+            delta !== undefined ? 'vs semaine dernière' : null,
+            weeklyTarget !== null ? `objectif ${formatDecimal(weeklyTarget)} h` : null,
+          ].filter(Boolean).join(' · ') || undefined}
           icon={Calendar}
           label='Cette semaine'
           tone='success'
@@ -47,7 +59,7 @@ export function EmployeeStats({
           value={formatDecimal(weekly)}
         />
       </SkeletonSwap>
-      <WeeklyGoalCard weekly={weekly} />
+      <WeeklyGoalCard weekly={weekly} weeklyTarget={weeklyTarget} />
     </div>
   );
 }

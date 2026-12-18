@@ -17,6 +17,7 @@ class WorkSession(BaseModel):
     end_at: datetime | None
     hours: float | None
     mode: WorkMode
+    late_minutes: int | None = None
     status: Literal["ok", "late", "overtime", "missing", "ongoing"]
 
 
@@ -41,5 +42,6 @@ class TimeSummary(BaseModel):
     avg_weekly_hours: float
     avg_weekly_hours_delta: float
     overtime_hours: float
+    overtime_threshold_hours: float = 0
     late_count: int
     missing_count: int

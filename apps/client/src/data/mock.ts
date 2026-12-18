@@ -11,7 +11,7 @@ import { fullName, initials } from '@/features/users/lib/names';
 
 export { fullName, initials };
 
-type DemoUser = Omit<User, 'createdAt' | 'deactivatedAt'>;
+type DemoUser = Omit<User, 'createdAt' | 'deactivatedAt' | 'contractHours'>;
 
 const demoUsers: DemoUser[] = [
   {
@@ -162,6 +162,7 @@ const demoUsers: DemoUser[] = [
 
 export const users: User[] = demoUsers.map((user) => ({
   ...user,
+  contractHours: 35,
   createdAt: null,
   deactivatedAt: null,
 }));

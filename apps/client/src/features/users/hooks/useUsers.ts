@@ -9,10 +9,11 @@ import type { User } from '@/features/users/types';
 const selectActiveUsers = (users: User[]) =>
   users.filter((user) => user.deactivatedAt === null);
 
-export function useUsers() {
+export function useUsers(enabled = true) {
   return useQuery({
     queryKey: usersQueryKeys.list(),
     queryFn: fetchUsers,
+    enabled,
     select: selectActiveUsers,
   });
 }

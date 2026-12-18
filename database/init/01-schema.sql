@@ -75,6 +75,7 @@ CREATE TABLE public.team_allocation (
 CREATE TABLE public.contract (
     id_contract INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     contract_type VARCHAR(50),
+    weekly_hours NUMERIC(6,2) NOT NULL DEFAULT 35 CHECK (weekly_hours > 0),
     start_date DATE NOT NULL,
     end_date DATE,
     id_user INTEGER NOT NULL REFERENCES public.users(id_user),

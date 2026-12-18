@@ -2,7 +2,7 @@
 import logging
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
@@ -18,6 +18,7 @@ class UserCreate(BaseModel):
     password: str
     role: str = "employe"
     phone: str | None = None
+    contract_weekly_hours: Literal[35, 20, 30, 25] = 35
 
 
 class EmployeeCreate(BaseModel):
@@ -37,6 +38,7 @@ class UserResponse(BaseModel):
     email: str
     role: str
     phone: str | None = None
+    contract_weekly_hours: float | None = None
     creat_at: datetime | None = None
     password_set_at: datetime | None = None
     desactive_at: datetime | None = None
@@ -92,6 +94,7 @@ def create_user_endpoint(
             email=payload.email,
             role=payload.role,
             phone=payload.phone,
+            contract_weekly_hours=payload.contract_weekly_hours,
         )
 
         return {**user, "email_sent": email_sent}
@@ -160,6 +163,10 @@ def update_user_endpoint(
             password=payload.password,
             role=payload.role,
             phone=payload.phone,
+            contract_weekly_hours=(
+                payload.contract_weekly_hours
+                if "contract_weekly_hours" in payload.model_fields_set else None
+            ),
         )
 
         if user is None:

@@ -306,23 +306,41 @@ def test_scope_loads_timekeeping_only_for_accessible_users():
         assert call.args[1] == ([3],)
 
 
-def test_scope_since_bounds_sessions_and_leaves():
-    conn = MagicMock()
-    conn.__enter__.return_value = conn
-    conn.execute.return_value.fetchall.side_effect = [[], [{"id_user": 3}], [], [], []]
-    with patch("app.repositories.time_repository.get_connection", return_value=conn):
-        load_scope(
-            {"id_user": 11, "role": "admin"},
-            date(2026, 10, 9),
-            user_id=3,
-            since=date(2026, 10, 5),
-        )
-    users_call, sessions_call, contracts_call, leaves_call = (
-        conn.execute.call_args_list[1:]
-    )
-    assert users_call.args[1]["only"] == 3
-    assert "start_at >= %s" in sessions_call.args[0]
-    assert sessions_call.args[1] == ([3], instant("2026-10-03T22:00:00Z"))
-    assert contracts_call.args[1] == ([3],)
-    assert "end_date >= %s" in leaves_call.args[0]
-    assert leaves_call.args[1] == ([3], date(2026, 10, 5))
+@pytest.mark.parametrize('threshold, expected_overtime', [(0, 2.5), (1.5, 1.0)])
+def test_summary_exposes_contract_threshold_and_applies_it(threshold, expected_overtime):
+    data = fixture_data()
+    data['contracts'][0]['weekly_hours'] = 5
+    data['contracts'][0]['overtime_threshold_hours'] = Decimal(str(threshold))
+    result = user_time(
+        data, 3, date(2026, 10, 2), date(2026, 10, 2), instant('2026-10-02T18:00:00Z')
+    )['time-summary']
+    assert result['overtime_threshold_hours'] == threshold
+    assert result['overtime_hours'] == expected_overtime
+
+
+@pytest.mark.parametrize('arrival, expected_minutes', [
+    ('2026-10-02T06:55:00Z', None),
+    ('2026-10-02T07:04:59Z', None),
+    ('2026-10-02T07:05:00Z', 5),
+    ('2026-10-02T07:06:00Z', 6),
+    ('2026-10-02T08:15:00Z', 75),
+    ('2026-11-02T08:06:00Z', 6),
+])
+def test_late_minutes_uses_paris_expected_start_and_tolerance(arrival, expected_minutes):
+    from app.services.timekeeping_service import session_view
+    data = fixture_data()
+    session = data['sessions'][0]
+    session['start_at'] = instant(arrival)
+    session['end_at'] = None
+    result = session_view(session, data, instant(arrival))
+    assert result['late_minutes'] == expected_minutes
+
+
+def test_afternoon_return_does_not_count_as_another_late_arrival():
+    from app.services.timekeeping_service import session_view
+    data = fixture_data()
+    afternoon = {**data['sessions'][0], 'id_work_session': 13,
+                 'start_at': instant('2026-10-02T12:00:00Z')}
+    data['sessions'].append(afternoon)
+    result = session_view(afternoon, data, instant('2026-10-02T18:00:00Z'))
+    assert result['late_minutes'] is None

@@ -1,4 +1,4 @@
-import { Skeleton, Table } from '@heroui/react';
+import { Chip, Skeleton, Table } from '@heroui/react';
 import type { TimeEntry } from '@/features/time/types';
 import { formatDay, formatHours } from '@/shared/lib/format';
 import { SkeletonSwap } from '@/shared/ui/SkeletonSwap';
@@ -11,6 +11,7 @@ interface EntriesTableProps {
   ariaLabel?: string;
   isLoading?: boolean;
   skeletonRows?: number;
+  showLateMinutes?: boolean;
 }
 
 export function EntriesTable({
@@ -18,6 +19,7 @@ export function EntriesTable({
   ariaLabel = 'Historique des pointages',
   isLoading = false,
   skeletonRows = 6,
+  showLateMinutes = false,
 }: EntriesTableProps) {
   const renderTable = (loading: boolean) => (
     <Table>
@@ -83,7 +85,16 @@ export function EntriesTable({
                       <WorkModeChip mode={entry.mode} />
                     </Table.Cell>
                     <Table.Cell>
-                      <EntryStatusChip status={entry.status} />
+                      <div className='flex items-center gap-2'>
+                        <EntryStatusChip status={entry.status} />
+                        {showLateMinutes && entry.status === 'late' && entry.lateMinutes != null ? (
+                          <Chip color='warning' size='sm' variant='soft'>
+                            <Chip.Label className='tabular whitespace-nowrap'>
+                              {`${Math.floor(entry.lateMinutes / 60) > 0 ? `${Math.floor(entry.lateMinutes / 60)} h ` : ''}${entry.lateMinutes % 60} min`}
+                            </Chip.Label>
+                          </Chip>
+                        ) : null}
+                      </div>
                     </Table.Cell>
                   </Table.Row>
                 ))}

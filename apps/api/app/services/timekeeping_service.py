@@ -57,13 +57,20 @@ def session_view(session, data, now):
     """
     day = session["start_at"].astimezone(PARIS).date()
     c = contract(data, session["id_user"], day)
-    expected = datetime.combine(
-        day, c.get("expected_start", time(9)), PARIS
-    ) + timedelta(minutes=c.get("late_tolerance_minutes", 5))
+    expected_start = datetime.combine(day, c.get("expected_start", time(9)), PARIS)
+    tolerance = c.get("late_tolerance_minutes", 5)
+    expected = expected_start + timedelta(minutes=tolerance)
     peers = [s for s in data["sessions"] if s["id_user"] == session["id_user"]]
     first = min(
         (s["start_at"] for s in peers if s["start_at"].astimezone(PARIS).date() == day),
         default=session["start_at"],
+    )
+    delay = (session["start_at"] - expected_start).total_seconds() / 60
+    late_minutes = (
+        int(delay)
+        if day.weekday() < 5 and session["start_at"] == first
+        and delay > 0 and delay >= tolerance
+        else None
     )
     status = "ok"
     if session["end_at"] is None:
@@ -90,6 +97,7 @@ def session_view(session, data, now):
         else None,
         "mode": public_mode(session),
         "status": status,
+        "late_minutes": late_minutes,
     }
 
 
@@ -168,6 +176,9 @@ def user_time(data, user_id, start, end, now):
         "avg_weekly_hours": round(total / (len(weekly) or 1), 2),
         "avg_weekly_hours_delta": round((total / target - 1) * 100, 2) if target else 0,
         "overtime_hours": round(overtime, 2),
+        "overtime_threshold_hours": float(
+            contract(data, user_id, end).get("overtime_threshold_hours", 0)
+        ),
         "late_count": sum(e["status"] == "late" for e in entries),
         "missing_count": sum(e["status"] == "missing" for e in entries),
     }

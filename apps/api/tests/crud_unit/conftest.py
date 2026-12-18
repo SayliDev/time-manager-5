@@ -52,8 +52,8 @@ def db(monkeypatch):
     )
 
 
-def query_text(db):
-    query = db.cursor.execute.call_args.args[0]
+def query_text(db, call_index=-1):
+    query = db.cursor.execute.call_args_list[call_index].args[0]
     if hasattr(query, "as_string"):
         query = query.as_string()
     return " ".join(query.split()).lower()
@@ -75,4 +75,3 @@ def check_context():
         if dictionaries:
             db.connection.cursor.assert_called_once_with(row_factory=dict_row)
     return check
-
