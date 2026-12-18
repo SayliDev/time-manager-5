@@ -24,10 +24,6 @@ PUBLIC_COLUMNS = sql.SQL(
 TABLE = sql.Identifier("users")
 
 
-def _capitalize_initial(value: str) -> str:
-    value = value.strip()
-    return value[:1].upper() + value[1:]
-
 MODIFIABLE_FIELDS = frozenset({
     "first_name",
     "last_name",
@@ -102,8 +98,8 @@ def create(
             cursor.execute(
                 query,
                 (
-                    _capitalize_initial(first_name),
-                    _capitalize_initial(last_name),
+                    first_name,
+                    last_name,
                     email,
                     password_hash,
                     role,
@@ -141,13 +137,6 @@ def update(
         raise ValueError(
             f"Champs non modifiables : {', '.join(sorted(invalid_fields))}"
         )
-
-    changes = {
-        field: _capitalize_initial(value)
-        if field in {"first_name", "last_name"} and isinstance(value, str)
-        else value
-        for field, value in changes.items()
-    }
 
     assignments = sql.SQL(", ").join(
         sql.SQL("{} = %s").format(sql.Identifier(field))

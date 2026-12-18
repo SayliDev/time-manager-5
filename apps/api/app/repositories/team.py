@@ -288,9 +288,19 @@ def update(
 
 
 def delete(team_id: int) -> bool:
-    """Supprime l'équipe et ses affectations ; True si elle existait."""
+    """Supprime définitivement l'équipe ; True si elle existait."""
     try:
-        return delete_with_relations(team_id)
+        with get_connection() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    DELETE FROM public.team
+                    WHERE id_team = %s
+                    RETURNING id_team
+                    """,
+                    (team_id,),
+                )
+                return cursor.fetchone() is not None
 
     except ForeignKeyViolation as error:
         raise ValueError(
