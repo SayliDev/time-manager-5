@@ -1,4 +1,5 @@
 BEGIN;
+ALTER TABLE public.work_session ADD COLUMN IF NOT EXISTS work_mode VARCHAR(50);
 ALTER TABLE public.contract ADD COLUMN IF NOT EXISTS weekly_hours NUMERIC(6,2) NOT NULL DEFAULT 35 CHECK (weekly_hours > 0);
 ALTER TABLE public.contract ADD COLUMN IF NOT EXISTS expected_start TIME NOT NULL DEFAULT '09:00';
 ALTER TABLE public.contract ADD COLUMN IF NOT EXISTS late_tolerance_minutes INTEGER NOT NULL DEFAULT 5 CHECK (late_tolerance_minutes >= 0);

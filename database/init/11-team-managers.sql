@@ -1,5 +1,8 @@
 BEGIN;
 
+-- Legacy databases have no primary manager; leave existing teams unassigned.
+ALTER TABLE public.team ADD COLUMN IF NOT EXISTS id_user INTEGER REFERENCES public.users(id_user);
+
 -- Keep in sync with migrations/002-team-managers.sql for fresh installations.
 CREATE TABLE IF NOT EXISTS public.team_manager (
     id_team INTEGER NOT NULL REFERENCES public.team(id_team) ON DELETE CASCADE,

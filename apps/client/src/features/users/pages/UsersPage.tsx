@@ -12,7 +12,9 @@ import {
 import { useMemo, useState } from 'react';
 import { DeleteUserDialog } from '@/features/users/components/DeleteUserDialog';
 import { useUsers } from '@/features/users/hooks/useUsers';
-import { fullName } from '@/features/users/lib/names';
+import { fullName, isManagerRole } from '@/features/users/lib/names';
+import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
+import { useTeams } from '@/features/teams/hooks/useTeams';
 import { EmployeeDrawer } from '@/features/users/EmployeeDrawer';
 import { EmployeesTable } from '@/features/users/components/EmployeesTable';
 import { UserFormModal } from '@/features/users/components/UserFormModal';
@@ -29,7 +31,15 @@ export function UsersPage() {
   const [editUser, setEditUser] = useState<User | null>(null);
   const [deleteUser, setDeleteUser] = useState<User | null>(null);
 
-  const { data: users = [], isPending: usersLoading } = useUsers();
+  const { data: currentUser, isPending: currentUserLoading } = useCurrentUser();
+  const canManage = currentUser ? isManagerRole(currentUser.role) : false;
+  const { data: directory = [], isPending: usersLoading } = useUsers(canManage);
+  const { data: teams = [], isPending: teamsLoading } = useTeams(canManage);
+  const memberIds = new Set(teams.flatMap((team) => team.memberIds));
+  const users = canManage
+    ? directory.filter((user) => memberIds.has(user.id))
+    : [];
+  const isLoading = currentUserLoading || usersLoading || teamsLoading;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -126,7 +136,7 @@ export function UsersPage() {
         <Card.Content>
           <EmployeesTable
             showRole
-            isLoading={usersLoading}
+            isLoading={isLoading}
             skeletonRows={8}
             users={filtered}
             onDelete={setDeleteUser}
@@ -137,7 +147,7 @@ export function UsersPage() {
 
         <Card.Footer className='justify-between text-sm text-muted'>
           <SkeletonSwap
-            isLoading={usersLoading}
+            isLoading={isLoading}
             skeleton={
               <span className='flex h-5 items-center'>
                 <Skeleton className='h-3.5 w-36 rounded-md' />

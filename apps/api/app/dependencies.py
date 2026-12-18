@@ -5,6 +5,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError
 
+from app.services.password_expiry import is_password_expired
 from app.services.users_service import get_user_by_id
 from core.security import decode_access_token
 
@@ -23,7 +24,7 @@ def _unauthorized(detail: str) -> HTTPException:
     )
 
 
-def get_current_user(token: str = Depends(oauth2_scheme)) -> dict[str, Any]:
+def get_authenticated_user(token: str = Depends(oauth2_scheme)) -> dict[str, Any]:
     """Retourne l'utilisateur du token, s'il existe et n'est pas désactivé."""
     try:
         user_id = int(decode_access_token(token)["sub"])
@@ -35,6 +36,15 @@ def get_current_user(token: str = Depends(oauth2_scheme)) -> dict[str, Any]:
     if user is None or user["desactive_at"] is not None:
         raise _unauthorized("Compte introuvable ou désactivé")
 
+    return user
+
+
+def get_current_user(
+    user: dict[str, Any] = Depends(get_authenticated_user),
+) -> dict[str, Any]:
+    """Comme get_authenticated_user, et refuse un mot de passe trop ancien."""
+    if is_password_expired(user.get("password_set_at"), role=user.get("role")):
+        raise _unauthorized("Mot de passe expiré")
     return user
 
 

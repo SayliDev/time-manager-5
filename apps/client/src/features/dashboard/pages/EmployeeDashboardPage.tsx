@@ -18,6 +18,9 @@ import { getWorkWeek } from '../lib/week';
 
 export function EmployeeDashboardPage() {
   const { data: currentUser } = useCurrentUser();
+  const contractHours = currentUser?.contractHours;
+  const weeklyTarget = contractHours != null && contractHours > 0 ? contractHours : null;
+  const dailyTarget = weeklyTarget !== null ? weeklyTarget / 5 : null;
   const { data: openSession, isPending: sessionLoading } = useTodaySession(
     currentUser?.id,
   );
@@ -109,6 +112,7 @@ export function EmployeeDashboardPage() {
       <section className='grid grid-cols-1 gap-4 lg:grid-cols-3 3xl:gap-5 4xl:gap-6'>
         <ClockCard
           clockedIn={clockedIn}
+          dailyTarget={dailyTarget}
           hasWorkedToday={(completedToday ?? 0) > 0}
           since={since}
           isLoading={sessionLoading}
@@ -116,18 +120,20 @@ export function EmployeeDashboardPage() {
           onClock={() => setDialogOpen(true)}
         />
         <EmployeeStats
-          since={since}
-          completedToday={completedToday ?? 0}
-          openSessionStart={openSession?.start_at ?? null}
+          today={completedToday ?? 0}
+          dailyTarget={dailyTarget}
           weekly={weekly}
+          weeklyTarget={weeklyTarget}
           delta={weeklyDelta}
-          isTodayLoading={sessionLoading}
           isLoading={weeklyLoading}
         />
       </section>
 
       <section className='grid grid-cols-1 gap-4 lg:grid-cols-3 3xl:gap-5 4xl:gap-6'>
-        <MyWeekHoursCard userId={currentUser?.id} />
+        <MyWeekHoursCard
+          userId={currentUser?.id}
+          dailyTarget={dailyTarget}
+        />
         <RecentEntriesCard userId={currentUser?.id} />
       </section>
 

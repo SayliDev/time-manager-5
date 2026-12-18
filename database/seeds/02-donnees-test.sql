@@ -55,6 +55,7 @@ BEGIN
         SELECT 1
         FROM public.users
         WHERE email = ANY(v_emails)
+            OR email = 'admin@timemanager.local'
     ) THEN
         RAISE EXCEPTION
             'Jeu de test déjà présent ou email en conflit. Aucune donnée ajoutée.';
@@ -86,6 +87,26 @@ BEGIN
 
         v_user_ids := array_append(v_user_ids, v_user_id);
     END LOOP;
+
+    -- Administrateur de connexion. Mot de passe : Admin1234.
+    INSERT INTO public.users (
+        first_name,
+        last_name,
+        email,
+        password_hash,
+        password_set_at,
+        role,
+        creat_at
+    )
+    VALUES (
+        'Admin',
+        'Système',
+        'admin@timemanager.local',
+        '$argon2id$v=19$m=65536,t=3,p=4$v3duTclZS6kV4tybk/K+Fw$48O+6To7m+iFr7NRu2X6gDxrx4daLnDD2hbBE9vlazc',
+        TIMESTAMPTZ '2026-12-09 09:45:00+01',
+        'admin',
+        TIMESTAMPTZ '2026-12-09 09:45:00+01'
+    );
 
     -- Départements.
     INSERT INTO public.departement (name)
@@ -151,6 +172,7 @@ BEGIN
     FOR v_user_index IN 1..10 LOOP
         INSERT INTO public.contract (
             contract_type,
+            weekly_hours,
             start_date,
             end_date,
             id_user
@@ -161,6 +183,7 @@ BEGIN
                 WHEN v_user_index = 10 THEN 'CDD'
                 ELSE 'CDI'
             END,
+            (ARRAY[35, 20, 30, 25])[1 + (v_user_index - 1) % 4],
             DATE '2026-09-01',
             CASE
                 WHEN v_user_index = 6 THEN DATE '2028-08-31'
@@ -301,6 +324,7 @@ SELECT
     role
 FROM public.users
 WHERE email LIKE '%.demo@example.com'
+    OR email = 'admin@timemanager.local'
 ORDER BY id_user;
 
 -- Total des heures terminées et nombre de sessions ouvertes.

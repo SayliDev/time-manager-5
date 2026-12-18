@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from unittest.mock import patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -13,7 +14,7 @@ EXPECTED_MESSAGE = (
     "un email de réinitialisation vient d'être envoyé."
 )
 GET_USER = "app.routers.password_reset.get_user_by_email"
-TOKEN_REPO_CREATE = "app.services.password_reset_service.password_reset_repository.create"
+TOKEN_REPO_CREATE = "app.services.password_reset_service.repository.create"
 SMTP_CLASS = "app.services.email_service.smtplib.SMTP"
 
 ACTIVE_USER = {
@@ -33,7 +34,8 @@ DEACTIVATED_USER = {
 }
 
 
-def test_forgot_password_active_user_sends_reset_email(monkeypatch):
+@pytest.mark.parametrize("url", [URL, "/api/forgot-password"])
+def test_forgot_password_active_user_sends_reset_email(monkeypatch, url):
     monkeypatch.setenv("FRONTEND_URL", "https://tm.example.com")
 
     with (
@@ -42,7 +44,7 @@ def test_forgot_password_active_user_sends_reset_email(monkeypatch):
         patch(SMTP_CLASS) as smtp_class,
     ):
         smtp = smtp_class.return_value.__enter__.return_value
-        response = client.post(URL, json={"email": "Marie.Dupont@Example.com"})
+        response = client.post(url, json={"email": "Marie.Dupont@Example.com"})
 
     assert response.status_code == 200
     assert response.json() == {"message": EXPECTED_MESSAGE}
@@ -57,7 +59,7 @@ def test_forgot_password_active_user_sends_reset_email(monkeypatch):
     assert "https://tm.example.com/reset-password?token=" in body
     assert "24 heures" in body
     assert "une seule fois" in body
-    assert "ignorer" in body.lower()
+    assert "ignorez cet email" in body.lower()
 
 
 def test_forgot_password_unknown_email_returns_same_200_without_email():
