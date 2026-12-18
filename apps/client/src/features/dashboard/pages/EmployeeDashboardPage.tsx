@@ -112,6 +112,7 @@ export function EmployeeDashboardPage() {
       <section className='grid grid-cols-1 gap-4 lg:grid-cols-3 3xl:gap-5 4xl:gap-6'>
         <ClockCard
           clockedIn={clockedIn}
+          dailyTarget={dailyTarget}
           hasWorkedToday={(completedToday ?? 0) > 0}
           since={since}
           isLoading={sessionLoading}
@@ -119,13 +120,11 @@ export function EmployeeDashboardPage() {
           onClock={() => setDialogOpen(true)}
         />
         <EmployeeStats
-          since={since}
-          completedToday={completedToday ?? 0}
-          openSessionStart={openSession?.start_at ?? null}
+          today={completedToday ?? 0}
+          dailyTarget={dailyTarget}
           weekly={weekly}
           weeklyTarget={weeklyTarget}
           delta={weeklyDelta}
-          isTodayLoading={sessionLoading}
           isLoading={weeklyLoading}
         />
       </section>

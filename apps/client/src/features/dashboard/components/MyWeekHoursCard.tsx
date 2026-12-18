@@ -2,12 +2,9 @@ import { ChartSkeleton } from '@/shared/charts/ChartSkeleton';
 import { HoursBarChart } from '@/shared/charts/HoursBarChart';
 import { SkeletonSwap } from '@/shared/ui/SkeletonSwap';
 import { Card } from '@heroui/react';
-import { WEEKLY_TARGET_HOURS } from '@/features/time/constants/weeklyRows';
 import { formatDecimal } from '@/shared/lib/format';
 import { useDaily } from '../hooks/useDaily';
 import { getWorkWeek } from '../lib/week';
-
-const DAILY_TARGET_HOURS = WEEKLY_TARGET_HOURS / 5;
 
 interface MyWeekHoursCardProps {
   userId: string | undefined;

@@ -34,7 +34,6 @@ export interface CreateUserInput {
   firstName: string;
   lastName: string;
   email: string;
-  password: string;
   contractHours?: ContractHours;
   role: Role;
   phone: string | null;

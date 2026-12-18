@@ -24,7 +24,6 @@ interface CreateUserDto {
   first_name: string;
   last_name: string;
   email: string;
-  password: string;
   contract_weekly_hours: number;
   role: ApiRole;
   phone: string | null;
@@ -72,7 +71,6 @@ function toCreateUserDto(input: CreateUserInput): CreateUserDto {
     first_name: input.firstName,
     last_name: input.lastName,
     email: input.email,
-    password: input.password,
     contract_weekly_hours: input.contractHours ?? 35,
     role: toApiRole(input.role),
     phone: input.phone,

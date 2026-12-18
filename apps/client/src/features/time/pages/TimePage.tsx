@@ -1,11 +1,7 @@
 import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
-import type { WeeklyDto } from '@/features/dashboard/api/dashboardApi';
-import { useDaily } from '@/features/dashboard/hooks/useDaily';
-import { useWeekly } from '@/features/dashboard/hooks/useWeekly';
 import { EntriesTable } from '@/features/time/components/EntriesTable';
-import { WEEKLY_TARGET_HOURS } from '@/features/time/constants/weeklyRows';
-import { useTimeEntries } from '@/features/time/hooks/useTimeEntries';
-import { useTimeSummary } from '@/features/time/hooks/useTimeSummary';
+import { OvertimeCard } from '@/features/time/components/OvertimeCard';
+import { useTimePageData } from '@/features/time/hooks/useTimePageData';
 import { useUsers } from '@/features/users/hooks/useUsers';
 import { fullName, isManagerRole } from '@/features/users/lib/names';
 import { ChartSkeleton } from '@/shared/charts/ChartSkeleton';
@@ -36,30 +32,13 @@ import {
 } from '@heroui/react';
 import { sileo } from 'sileo';
 import { ApiError } from '@/shared/api/client';
-import { useState } from 'react';
-import { today } from '@internationalized/date';
-import { CURRENT_PERIODS, getPeriodRange, PERIOD_PRESETS } from '@/features/time/lib/periodPresets';
-import { useTimePageData } from '@/features/time/hooks/useTimePageData';
-
-import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
-import { useUsers } from '@/features/users/hooks/useUsers';
-import { fullName, isManagerRole } from '@/features/users/lib/names';
-import { OvertimeCard } from '@/features/time/components/OvertimeCard';
-import { EntriesTable } from '@/features/time/components/EntriesTable';
-import { ChartSkeleton } from '@/shared/charts/ChartSkeleton';
-import { HoursBarChart } from '@/shared/charts/HoursBarChart';
-import { formatDecimal, formatHours } from '@/shared/lib/format';
-import { PageHeader } from '@/shared/ui/PageHeader';
-import { SkeletonSwap } from '@/shared/ui/SkeletonSwap';
-import { StatCard, StatCardSkeleton } from '@/shared/ui/StatCard';
 import {
   getLocalTimeZone,
-  parseDate,
   startOfMonth,
   today,
 } from '@internationalized/date';
 import { useState } from 'react';
-import { sileo } from 'sileo';
+import { CURRENT_PERIODS, getPeriodRange, PERIOD_PRESETS } from '@/features/time/lib/periodPresets';
 
 const statsGridClassName =
   'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 3xl:gap-5 4xl:gap-6';
@@ -72,36 +51,16 @@ interface WeeklySummaryRow {
   days: number;
 }
 
-const shortDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-
-function toWeeklySummaryRow(week: WeeklyDto): WeeklySummaryRow {
-  return {
-    id: week.start,
-    label: `Semaine ${week.week}`,
-    range: `${shortDate(week.start)} – ${shortDate(week.end)}`,
-    hours: week.hours,
-    days: week.days_worked,
-  };
-}
-
 export function TimePage() {
   const [tab, setTab] = useState('daily');
   const [preset, setPreset] = useState('this-month');
+  const [pickedId, setPickedId] = useState<string | null>(null);
   const [range, setRange] = useState(() => {
-    const end = today('Europe/Paris');
-    return { start: end.set({ day: 1 }), end };
+    const now = today(getLocalTimeZone());
+    return { start: startOfMonth(now), end: now };
   });
   const from = range.start.toString();
   const to = range.end.toString();
-  const [pickedId, setPickedId] = useState<string | null>(null);
-  const [period, setPeriod] = useState(() => {
-    const now = today(getLocalTimeZone());
-    return {
-      from: startOfMonth(now).toString(),
-      to: now.toString(),
-    };
-  });
 
   const { data: currentUser } = useCurrentUser();
   // Un employé ne consulte que ses propres pointages.
@@ -114,7 +73,7 @@ export function TimePage() {
     ?? (canPickEmployee ? usersError : null);
 
   const entries = entriesQuery.data ?? [];
-  const weeklyRows = weeklyQuery.data ?? [];
+  const weeklyRows = (weeklyQuery.data ?? []) as WeeklySummaryRow[];
   const dailyHours = (hoursQuery.data ?? []).map((day) => {
     const sessions = entries.filter((entry) => entry.date === day.date)
       .sort((a, b) => (a.arrival ?? '').localeCompare(b.arrival ?? ''));
@@ -129,13 +88,6 @@ export function TimePage() {
     ).join(' · ');
     return { ...day, status, lateMinutes, sessionTime };
   });
-  const entriesQuery = useTimeEntries(selectedId, period.from, period.to);
-  const dailyQuery = useDaily(selectedId, period.from, period.to);
-  const weeklyQuery = useWeekly(selectedId, period.from, period.to);
-  const summaryQuery = useTimeSummary(selectedId, period.from, period.to);
-
-  const entries = entriesQuery.data ?? [];
-  const weeklyRows = (weeklyQuery.data ?? []).map(toWeeklySummaryRow);
   const dimmed = (isPlaceholderData: boolean) =>
     `transition-opacity duration-300 ${isPlaceholderData ? 'opacity-50' : 'opacity-100'}`;
 
@@ -169,9 +121,6 @@ export function TimePage() {
     URL.revokeObjectURL(url);
     sileo.success({ title: 'Export généré', description: 'Les pointages de la période ont été téléchargés.' });
   };
-  const summary = summaryQuery.data;
-  const anomalies = summary ? summary.late_count + summary.missing_count : 0;
-
   return (
     <>
       <PageHeader
@@ -266,23 +215,10 @@ export function TimePage() {
 
           <DateRangePicker
             value={range}
-            onChange={(value) => {
-              if (value) {
-                setRange(value);
-                setPreset('custom');
-              }
-            }}
+            onChange={(value) => value && (setRange(value), setPreset('custom'))}
             className='w-full md:w-80'
             endName='to'
             startName='from'
-            value={{ start: parseDate(period.from), end: parseDate(period.to) }}
-            onChange={(range) =>
-              range &&
-              setPeriod({
-                from: range.start.toString(),
-                to: range.end.toString(),
-              })
-            }
           >
             <Label>Période</Label>
             <DateField.Group fullWidth variant='secondary'>
@@ -432,7 +368,7 @@ export function TimePage() {
                 isLoading={hoursQuery.isPending || hoursQuery.isFetching || entriesQuery.isPending}
                 skeleton={<ChartSkeleton grouped height={200} />}
               >
-                <div className={dimmed(dailyQuery.isPlaceholderData)}>
+              <div className={dimmed(hoursQuery.isPlaceholderData)}>
                   <HoursBarChart
                     compareModes
                     highlightStatuses
