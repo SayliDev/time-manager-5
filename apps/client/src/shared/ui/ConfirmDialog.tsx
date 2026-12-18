@@ -9,7 +9,7 @@ interface ConfirmDialogProps {
   confirmLabel?: string;
   cancelLabel?: string;
   status?: 'danger' | 'warning' | 'accent' | 'success';
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
 }
 
 export function ConfirmDialog({
@@ -57,9 +57,11 @@ export function ConfirmDialog({
               {cancelLabel}
             </Button>
             <Button
-              slot='close'
               variant={status === 'danger' ? 'danger' : 'primary'}
-              onPress={onConfirm}
+              onPress={async () => {
+                await onConfirm();
+                onOpenChange(false);
+              }}
             >
               {confirmLabel}
             </Button>
