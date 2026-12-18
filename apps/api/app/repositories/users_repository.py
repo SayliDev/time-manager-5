@@ -23,6 +23,7 @@ PUBLIC_COLUMNS = sql.SQL(
 
 TABLE = sql.Identifier("users")
 
+
 MODIFIABLE_FIELDS = frozenset({
     "first_name",
     "last_name",

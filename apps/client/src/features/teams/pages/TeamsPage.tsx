@@ -1,6 +1,4 @@
 import {
-  EllipsisVertical,
-  Eye,
   Pencil,
   Plus,
   TrashBin,
@@ -12,8 +10,6 @@ import {
   Card,
   Chip,
   Drawer,
-  Dropdown,
-  Kbd,
   Label,
   Meter,
   Separator,
@@ -21,8 +17,16 @@ import {
 } from '@heroui/react';
 import { sileo } from 'sileo';
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { fullName, getUser, initials } from '@/data/mock';
-import { useTeams } from '@/data/mockQueries';
+import { queryKeys, useTeams } from '@/data/mockQueries';
+import {
+  createTeam,
+  deleteTeam as deleteTeamApi,
+  updateTeam as updateTeamApi,
+} from '@/features/teams/api/teamsApi';
+import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
+import { useUsers } from '@/features/users/hooks/useUsers';
 import { TeamFormModal } from '@/features/teams/components/TeamFormModal';
 import type { Team } from '@/features/teams/types';
 import { formatDecimal } from '@/shared/lib/format';
@@ -38,6 +42,14 @@ const gridClassName =
 const newTeamTileClassName =
   'flex min-h-64 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border text-muted outline-none transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent-soft-foreground focus-visible:ring-2 focus-visible:ring-focus';
 
+const departmentColors = ['accent', 'success', 'warning', 'default'] as const;
+
+// shortcut: four theme colors, red stays reserved for delete, add a hue palette when a fifth department needs its own color
+function departmentColor(name: string, names: readonly string[]) {
+  const index = names.indexOf(name);
+  return departmentColors[(index < 0 ? 0 : index) % departmentColors.length];
+}
+
 export function TeamsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editTeam, setEditTeam] = useState<Team | null>(null);
@@ -45,6 +57,14 @@ export function TeamsPage() {
   const [deleteTeam, setDeleteTeam] = useState<Team | null>(null);
 
   const { data: teams = [], isPending: teamsLoading } = useTeams();
+  const { data: currentUser } = useCurrentUser();
+  const { data: users = [] } = useUsers();
+  const queryClient = useQueryClient();
+  const findUser = (id: string | undefined) =>
+    users.find((user) => user.id === id) ?? getUser(id);
+  const departmentNames = [
+    ...new Set(teams.map((team) => team.departmentName).filter(Boolean)),
+  ].sort();
 
   const openCreate = () => {
     setEditTeam(null);
@@ -56,17 +76,19 @@ export function TeamsPage() {
     setFormOpen(true);
   };
 
-  const viewManager = getUser(viewTeam?.managerId);
+  const viewManagerIds =
+    viewTeam == null
+      ? []
+      : viewTeam.managerIds.length > 0
+        ? viewTeam.managerIds
+        : [viewTeam.managerId];
+  const viewManagers = viewManagerIds
+    .map((id) => findUser(id))
+    .filter((user) => user !== undefined);
 
   return (
     <>
       <PageHeader
-        actions={
-          <Button onPress={openCreate}>
-            <Plus />
-            Créer une équipe
-          </Button>
-        }
         description='Organisez vos collaborateurs en équipes et suivez leur charge de travail.'
         title='Équipes'
       />
@@ -78,72 +100,58 @@ export function TeamsPage() {
             {Array.from({ length: 3 }, (_, i) => (
               <TeamCardSkeleton key={i} />
             ))}
-            <div className={newTeamTileClassName}>
-              <NewTeamTileContent />
-            </div>
+            {currentUser?.role === 'manager' ? (
+              <div className={newTeamTileClassName}>
+                <NewTeamTileContent />
+              </div>
+            ) : null}
           </div>
         }
       >
         <section className={gridClassName}>
           {teams.map((team) => {
-            const manager = getUser(team.managerId);
+            const managerIds =
+              team.managerIds.length > 0 ? team.managerIds : [team.managerId];
+            const teamManagers = managerIds
+              .map((id) => findUser(id))
+              .filter((user) => user !== undefined);
             const members = team.memberIds
-              .map((id) => getUser(id))
+              .map((id) => findUser(id))
               .filter((u) => u !== undefined);
             return (
-              <Card className='gap-4' key={team.id}>
+              <Card className='relative gap-4' key={team.id}>
+                <button
+                  aria-label={`Voir les détails de ${team.name}`}
+                  className='absolute inset-0 cursor-pointer rounded-3xl outline-none transition-shadow hover:ring-2 hover:ring-accent focus-visible:ring-2 focus-visible:ring-focus'
+                  type='button'
+                  onClick={() => setViewTeam(team)}
+                />
                 <Card.Header className='flex-row items-start justify-between gap-3'>
-                  <div className='min-w-0'>
-                    <Card.Title className='truncate'>{team.name}</Card.Title>
-                    <Card.Description className='line-clamp-2'>
-                      {team.description}
-                    </Card.Description>
-                  </div>
-                  <Dropdown>
-                    <Button
-                      isIconOnly
-                      aria-label={`Actions pour ${team.name}`}
-                      size='sm'
-                      variant='ghost'
-                    >
-                      <EllipsisVertical />
-                    </Button>
-                    <Dropdown.Popover className='min-w-[220px]'>
-                      <Dropdown.Menu
-                        onAction={(key) => {
-                          if (key === 'view') setViewTeam(team);
-                          if (key === 'edit') openEdit(team);
-                          if (key === 'delete') setDeleteTeam(team);
-                        }}
+                  <div className='flex min-w-0 flex-col items-start gap-2'>
+                    {team.departmentName ? (
+                      <Chip
+                        className='max-w-full'
+                        color={departmentColor(team.departmentName, departmentNames)}
+                        size='lg'
+                        variant='soft'
                       >
-                        <Dropdown.Item id='view' textValue='Voir les membres'>
-                          <Eye className='size-4 shrink-0 text-muted' />
-                          <Label className='flex-1'>Voir les membres</Label>
-                          <Kbd variant='light'>
-                            <Kbd.Content>V</Kbd.Content>
-                          </Kbd>
-                        </Dropdown.Item>
-                        <Dropdown.Item id='edit' textValue='Modifier'>
-                          <Pencil className='size-4 shrink-0 text-muted' />
-                          <Label className='flex-1'>Modifier</Label>
-                          <Kbd variant='light'>
-                            <Kbd.Content>E</Kbd.Content>
-                          </Kbd>
-                        </Dropdown.Item>
-                        <Dropdown.Item
-                          id='delete'
-                          textValue='Supprimer'
-                          variant='danger'
-                        >
-                          <TrashBin className='size-4 shrink-0 text-danger' />
-                          <Label className='flex-1'>Supprimer</Label>
-                          <Kbd variant='light'>
-                            <Kbd.Abbr keyValue='delete' />
-                          </Kbd>
-                        </Dropdown.Item>
-                      </Dropdown.Menu>
-                    </Dropdown.Popover>
-                  </Dropdown>
+                        <Chip.Label className='truncate'>
+                          {team.departmentName}
+                        </Chip.Label>
+                      </Chip>
+                    ) : null}
+                    <Card.Title className='truncate'>{team.name}</Card.Title>
+                  </div>
+                  <Button
+                    isIconOnly
+                    aria-label={`Supprimer ${team.name}`}
+                    className='relative z-10'
+                    size='sm'
+                    variant='ghost'
+                    onPress={() => setDeleteTeam(team)}
+                  >
+                    <TrashBin className='text-danger' />
+                  </Button>
                 </Card.Header>
 
                 <Card.Content className='flex flex-col gap-4'>
@@ -186,14 +194,14 @@ export function TeamsPage() {
                   </Meter>
 
                   <Meter
-                    aria-label={`Taux de présence de ${team.name}`}
-                    color={team.attendanceRate < 85 ? 'warning' : 'success'}
-                    value={team.attendanceRate}
+                    aria-label={`Taux d'absence de ${team.name}`}
+                    color={100 - team.attendanceRate > 15 ? 'warning' : 'success'}
+                    value={100 - team.attendanceRate}
                   >
                     <div className='flex items-center justify-between text-sm'>
-                      <Label>Taux de présence</Label>
+                      <Label>Taux d'absence</Label>
                       <span className='tabular font-medium'>
-                        {team.attendanceRate} %
+                        {100 - team.attendanceRate} %
                       </span>
                     </div>
                     <Meter.Track>
@@ -205,36 +213,42 @@ export function TeamsPage() {
                 <Separator />
 
                 <Card.Footer className='justify-between'>
-                  {manager ? (
-                    <div className='flex items-center gap-2 text-sm'>
-                      <UserAvatar size='sm' user={manager} />
-                      <div className='leading-tight'>
-                        <p className='text-xs text-muted'>Manager</p>
-                        <p className='font-medium'>{fullName(manager)}</p>
+                  {teamManagers.length > 0 ? (
+                    <div className='flex min-w-0 items-center gap-2 text-sm'>
+                      <div className='flex -space-x-2'>
+                        {teamManagers.slice(0, 3).map((user) => (
+                          <UserAvatar
+                            className='ring-2 ring-surface'
+                            key={user.id}
+                            size='sm'
+                            user={user}
+                          />
+                        ))}
+                      </div>
+                      <div className='min-w-0 leading-tight'>
+                        <p className='text-xs text-muted'>
+                          {teamManagers.length > 1 ? 'Managers' : 'Manager'}
+                        </p>
+                        <p className='truncate font-medium'>
+                          {teamManagers.map((user) => fullName(user)).join(', ')}
+                        </p>
                       </div>
                     </div>
-                  ) : (
-                    <span />
-                  )}
-                  <Button
-                    size='sm'
-                    variant='tertiary'
-                    onPress={() => setViewTeam(team)}
-                  >
-                    Détails
-                  </Button>
+                  ) : null}
                 </Card.Footer>
               </Card>
             );
           })}
 
-          <button
-            className={newTeamTileClassName}
-            type='button'
-            onClick={openCreate}
-          >
-            <NewTeamTileContent />
-          </button>
+          {currentUser?.role === 'manager' ? (
+            <button
+              className={newTeamTileClassName}
+              type='button'
+              onClick={openCreate}
+            >
+              <NewTeamTileContent />
+            </button>
+          ) : null}
         </section>
       </SkeletonSwap>
 
@@ -256,17 +270,23 @@ export function TeamsPage() {
                   <p className='text-sm text-muted'>{viewTeam.description}</p>
                 </Drawer.Header>
                 <Drawer.Body className='flex flex-col gap-5'>
-                  {viewManager ? (
-                    <div className='flex items-center gap-3 rounded-lg bg-default p-3'>
-                      <UserAvatar user={viewManager} />
-                      <div>
-                        <p className='text-xs text-muted'>
-                          Manager de l’équipe
-                        </p>
-                        <p className='text-sm font-medium'>
-                          {fullName(viewManager)}
-                        </p>
-                      </div>
+                  {viewManagers.length > 0 ? (
+                    <div>
+                      <h3 className='mb-2 text-sm font-semibold'>
+                        {viewManagers.length > 1 ? 'Managers' : 'Manager'} (
+                        {viewManagers.length})
+                      </h3>
+                      <ul className='flex flex-col gap-2'>
+                        {viewManagers.map((user) => (
+                          <li
+                            className='flex items-center gap-3 rounded-lg bg-default p-3'
+                            key={user.id}
+                          >
+                            <UserAvatar user={user} />
+                            <p className='text-sm font-medium'>{fullName(user)}</p>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   ) : null}
 
@@ -276,7 +296,7 @@ export function TeamsPage() {
                     </h3>
                     <ul className='flex flex-col divide-y divide-separator'>
                       {viewTeam.memberIds.map((id) => {
-                        const u = getUser(id);
+                        const u = findUser(id);
                         if (!u) return null;
                         return (
                           <li
@@ -323,6 +343,18 @@ export function TeamsPage() {
         isOpen={formOpen}
         key={editTeam?.id ?? 'new'}
         team={editTeam}
+        onCreate={async (input) => {
+          const createdTeam = await createTeam(input);
+          queryClient.setQueryData<Team[]>(queryKeys.teams, (current = []) => [
+            ...current,
+            createdTeam,
+          ]);
+          await queryClient.invalidateQueries({ queryKey: queryKeys.teams });
+        }}
+        onUpdate={async (teamId, input) => {
+          await updateTeamApi(teamId, input);
+          await queryClient.invalidateQueries({ queryKey: queryKeys.teams });
+        }}
         onOpenChange={setFormOpen}
       />
       <ConfirmDialog
@@ -336,12 +368,27 @@ export function TeamsPage() {
         }
         isOpen={deleteTeam !== null}
         title='Supprimer cette équipe ?'
-        onConfirm={() => {
-          sileo.success({
-            title: 'Équipe supprimée',
-            description: `« ${deleteTeam?.name} » a été supprimée.`,
-          });
-          setDeleteTeam(null);
+        onConfirm={async () => {
+          if (!deleteTeam) return;
+          try {
+            await deleteTeamApi(deleteTeam.id);
+            queryClient.setQueryData<Team[]>(queryKeys.teams, (current = []) =>
+              current.filter((team) => team.id !== deleteTeam.id),
+            );
+            await queryClient.invalidateQueries({ queryKey: queryKeys.teams });
+            sileo.success({
+              title: 'Équipe supprimée',
+              description: `« ${deleteTeam.name} » a été supprimée.`,
+            });
+          } catch (error) {
+            sileo.error({
+              title: 'Suppression impossible',
+              description:
+                error instanceof Error
+                  ? error.message
+                  : 'Une erreur est survenue.',
+            });
+          }
         }}
         onOpenChange={(open) => !open && setDeleteTeam(null)}
       />
@@ -364,10 +411,9 @@ function TeamCardSkeleton() {
   return (
     <Card className='gap-4'>
       <Card.Header className='flex-row items-start justify-between gap-3'>
-        <div className='flex min-w-0 flex-1 flex-col gap-2'>
+        <div className='flex min-w-0 flex-1 flex-col items-start gap-2'>
+          <Skeleton className='h-8 w-32 rounded-full' />
           <Skeleton className='h-5 w-36 rounded-md' />
-          <Skeleton className='h-3.5 w-full rounded-md' />
-          <Skeleton className='h-3.5 w-2/3 rounded-md' />
         </div>
         <Skeleton className='size-8 shrink-0 rounded-lg' />
       </Card.Header>
@@ -406,7 +452,6 @@ function TeamCardSkeleton() {
             <Skeleton className='h-3.5 w-24 rounded-md' />
           </div>
         </div>
-        <Skeleton className='h-8 w-20 rounded-lg' />
       </Card.Footer>
     </Card>
   );

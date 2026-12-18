@@ -6,28 +6,34 @@ from app.db.database_conn import get_connection
 from app.services.time_service import PARIS, open_since
 
 
-def load_scope(user, day, team_id=None, *, user_id=None, since=None):
+def load_scope(
+    user, day, team_id=None, *, user_id=None, since=None, include_member_teams=False
+):
     """Charge uniquement les données accessibles au compte à la date demandée.
 
     Un employé accède à lui-même ; un manager à ses équipes principales ou
-    supplémentaires et à lui-même ; un admin aux comptes actifs. Un filtre
-    d’équipe non autorisé produit 403. L’affectation retenue est la plus récente
-    encore active ce jour-là ; les sessions annulées sont exclues.
+    supplémentaires et à lui-même ; un admin aux comptes actifs. Avec
+    include_member_teams, les équipes retournées sont limitées à celles dont
+    l’utilisateur est manager ou membre actif. Un filtre d’équipe non autorisé
+    produit 403. Les périodes d’affectation incluent start_at et excluent
+    end_at ; l’affectation retenue est la plus récente active ce jour-là.
     user_id restreint le périmètre à ce compte, s’il y est autorisé ; since
     (date de Paris) ignore les sessions et congés antérieurs.
     """
     with get_connection() as conn:
-        teams = _load_allowed_teams(conn, user, team_id)
+        teams = _load_allowed_teams(
+            conn, user, team_id, day, include_member_teams=include_member_teams
+        )
         users = _load_scope_users(conn, user, day, team_id, teams, user_id)
         timekeeping = _load_timekeeping_data(conn, users, since)
     return {"users": users, "teams": teams, **timekeeping}
 
 
-def _load_allowed_teams(conn, user, team_id):
+def _load_allowed_teams(conn, user, team_id, day, *, include_member_teams=False):
     """Load permitted teams and reject an unauthorized team filter."""
     teams = conn.execute("SELECT * FROM team ORDER BY name").fetchall()
     additional_team_ids = set()
-    if user["role"] == "manager":
+    if user["role"] == "manager" or include_member_teams:
         additional_team_ids = {
             row["id_team"]
             for row in conn.execute(
@@ -35,12 +41,31 @@ def _load_allowed_teams(conn, user, team_id):
                 (user["id_user"],),
             ).fetchall()
         }
+    member_team_ids = set()
+    if include_member_teams:
+        assigned_team = conn.execute(
+            """SELECT id_team FROM team_allocation
+               WHERE id_user=%s AND start_at<=%s AND (end_at IS NULL OR end_at>%s)
+               ORDER BY start_at DESC, id_team_allocation DESC LIMIT 1""",
+            (user["id_user"], day, day),
+        ).fetchone()
+        if assigned_team is not None:
+            member_team_ids.add(assigned_team["id_team"])
     allowed = [
         t
         for t in teams
-        if user["role"] == "admin"
+        if (
+            include_member_teams
+            and (
+                t["id_user"] == user["id_user"]
+                or t["id_team"] in additional_team_ids
+                or t["id_team"] in member_team_ids
+            )
+        )
+        or (not include_member_teams and user["role"] == "admin")
         or (
-            user["role"] == "manager"
+            not include_member_teams
+            and user["role"] == "manager"
             and (t["id_user"] == user["id_user"] or t["id_team"] in additional_team_ids)
         )
     ]
@@ -61,7 +86,7 @@ def _load_scope_users(conn, user, day, team_id, teams, user_id=None):
         FROM users u
         LEFT JOIN LATERAL (SELECT id_team FROM team_allocation
             WHERE id_user=u.id_user AND start_at<=%(day)s
-            AND (end_at IS NULL OR end_at>=%(day)s)
+            AND (end_at IS NULL OR end_at>%(day)s)
             ORDER BY start_at DESC, id_team_allocation DESC LIMIT 1) a ON TRUE
         LEFT JOIN team t ON t.id_team=a.id_team
         WHERE u.desactive_at IS NULL AND (

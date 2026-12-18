@@ -55,12 +55,15 @@ CREATE TABLE public.departement (
 
 CREATE TABLE public.team (
     id_team INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    name VARCHAR(50) NOT NULL,
+    name VARCHAR(50) NOT NULL UNIQUE,
     description TEXT,
     id_user INTEGER NOT NULL REFERENCES public.users(id_user),
     id_departement INTEGER NOT NULL
         REFERENCES public.departement(id_departement)
 );
+
+CREATE UNIQUE INDEX team_name_normalized_unique_idx
+    ON public.team (lower(btrim(name)));
 
 CREATE TABLE public.team_allocation (
     id_team_allocation INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
