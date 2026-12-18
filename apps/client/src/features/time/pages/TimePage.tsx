@@ -2,6 +2,7 @@ import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
 import { EntriesTable } from '@/features/time/components/EntriesTable';
 import { OvertimeCard } from '@/features/time/components/OvertimeCard';
 import { useTimePageData } from '@/features/time/hooks/useTimePageData';
+import { useTeams } from '@/features/teams/hooks/useTeams';
 import { useUsers } from '@/features/users/hooks/useUsers';
 import { fullName, isManagerRole } from '@/features/users/lib/names';
 import { ChartSkeleton } from '@/shared/charts/ChartSkeleton';
@@ -66,11 +67,17 @@ export function TimePage() {
   // Un employé ne consulte que ses propres pointages.
   const canPickEmployee = currentUser ? isManagerRole(currentUser.role) : false;
   const { data: directory = [], isLoading: usersLoading, error: usersError } = useUsers(canPickEmployee);
-  const users = canPickEmployee ? directory : currentUser ? [currentUser] : [];
-  const selectedId = (canPickEmployee ? pickedId : null) ?? currentUser?.id;
+  const { data: teams = [], isLoading: teamsLoading, error: teamsError } = useTeams(canPickEmployee);
+  const teamMemberIds = new Set(teams.flatMap((team) => team.memberIds));
+  const users = canPickEmployee
+    ? directory.filter((user) => teamMemberIds.has(user.id))
+    : currentUser ? [currentUser] : [];
+  const selectedId = canPickEmployee
+    ? (pickedId && users.some((user) => user.id === pickedId) ? pickedId : users[0]?.id)
+    : currentUser?.id;
   const { entriesQuery, hoursQuery, weeklyQuery, summaryQuery } = useTimePageData(selectedId, from, to);
   const error = entriesQuery.error ?? hoursQuery.error ?? weeklyQuery.error ?? summaryQuery.error
-    ?? (canPickEmployee ? usersError : null);
+    ?? (canPickEmployee ? usersError ?? teamsError : null);
 
   const entries = entriesQuery.data ?? [];
   const weeklyRows = (weeklyQuery.data ?? []) as WeeklySummaryRow[];
@@ -165,7 +172,7 @@ export function TimePage() {
             <Select
               className='w-full md:w-64'
               fullWidth
-              isDisabled={usersLoading}
+              isDisabled={usersLoading || teamsLoading || users.length === 0}
               value={selectedId ?? null}
               variant='secondary'
               onChange={(key) => setPickedId(String(key))}
