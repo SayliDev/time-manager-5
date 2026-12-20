@@ -29,7 +29,7 @@ never built from code that fails its tests.
   Actions → the run → Summary).
 - The full report (`coverage.xml` and the HTML report `htmlcov/`) is uploaded
   as the `api-coverage` artifact, kept 14 days.
-- Minimum required: **70 %** (`--cov-fail-under=70`). Test files are excluded
+- Minimum required: **70 %** (`fail_under = 70` in `apps/api/.coveragerc`, also applied locally). Test files are excluded
   from the measure (`apps/api/.coveragerc`).
 
 Run it locally:

@@ -1,10 +1,31 @@
 from fastapi import APIRouter, HTTPException, status
 
-from app.models.users import ResetPasswordRequest
-from app.services.password_reset_service import reset_password
+from app.models.users import ForgotPasswordRequest, ResetPasswordRequest
+from app.services.email_service import build_reset_url, send_password_reset_email
+from app.services.password_reset_service import create_reset_token, reset_password
+from app.services.users_service import get_user_by_email
 from core.security import create_access_token
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+FORGOT_PASSWORD_MESSAGE = (
+    "Si un compte existe pour cette adresse, "
+    "un email de réinitialisation vient d'être envoyé."
+)
+
+
+@router.post("/forgot-password")
+def forgot_password_endpoint(payload: ForgotPasswordRequest):
+    user = get_user_by_email(email=payload.email)
+    if user is not None and user.get("desactive_at") is None:
+        token = create_reset_token(user_id=user["id_user"])
+        send_password_reset_email(
+            to_email=user["email"],
+            first_name=user["first_name"],
+            reset_url=build_reset_url(token),
+        )
+
+    return {"message": FORGOT_PASSWORD_MESSAGE}
 
 
 @router.post("/reset-password")

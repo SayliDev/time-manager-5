@@ -1,7 +1,6 @@
 import { Pulse } from '@gravity-ui/icons';
 import { Chip } from '@heroui/react';
 import { useState } from 'react';
-import { useDemoPresence } from '@/data/mockQueries';
 import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
 import { DashboardKpis } from '@/features/dashboard/components/DashboardKpis';
 import { DashboardToolbar } from '@/features/dashboard/components/DashboardToolbar';
@@ -9,11 +8,11 @@ import { HoursOverviewCard } from '@/features/dashboard/components/HoursOverview
 import { PresenceBreakdownCard } from '@/features/dashboard/components/PresenceBreakdownCard';
 import { RecentActivityCard } from '@/features/dashboard/components/RecentActivityCard';
 import { TeamOverviewCard } from '@/features/dashboard/components/TeamOverviewCard';
+import { useUsersWithPresence } from '@/features/dashboard/hooks/useUsersWithPresence';
 import type { DashboardPeriod } from '@/features/dashboard/types';
 import { EmployeeDrawer } from '@/features/users/EmployeeDrawer';
 import { DeleteUserDialog } from '@/features/users/components/DeleteUserDialog';
 import { UserFormModal } from '@/features/users/components/UserFormModal';
-import { useUsers } from '@/features/users/hooks/useUsers';
 import type { User } from '@/features/users/types';
 import { PageHeader } from '@/shared/ui/PageHeader';
 
@@ -26,8 +25,7 @@ export function ManagerDashboardPage() {
   const [deleteUser, setDeleteUser] = useState<User | null>(null);
 
   const { data: currentUser } = useCurrentUser();
-  const { data: users = [], isPending: usersLoading } = useUsers();
-  const presence = useDemoPresence();
+  const { data: users, isPending: usersLoading } = useUsersWithPresence();
 
   const openCreate = () => {
     setEditUser(null);
@@ -60,14 +58,11 @@ export function ManagerDashboardPage() {
         onPeriodChange={setPeriod}
       />
 
-      <DashboardKpis isLoading={usersLoading} users={users} />
+      <DashboardKpis isLoading={usersLoading} period={period} users={users} />
 
       <section className='grid grid-cols-1 gap-4 lg:grid-cols-3 3xl:gap-5 4xl:gap-6'>
         <HoursOverviewCard period={period} />
-        <PresenceBreakdownCard
-          isLoading={presence.isPending}
-          users={presence.data ?? []}
-        />
+        <PresenceBreakdownCard isLoading={usersLoading} users={users} />
       </section>
 
       <section className='grid grid-cols-1 gap-4 lg:grid-cols-3 3xl:gap-5 4xl:gap-6'>

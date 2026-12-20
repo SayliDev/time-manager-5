@@ -63,19 +63,22 @@ jobs:
             --cov \
             --cov-report=term-missing \
             --cov-report=xml:coverage.xml \
-            --cov-report=html:htmlcov \
-            --cov-fail-under=70
+            --cov-report=html:htmlcov
 
       - name: Coverage summary
         if: always()
         run: |
           if [ -f coverage.xml ]; then
             python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import configparser
           import xml.etree.ElementTree as ET
+          cfg = configparser.ConfigParser()
+          cfg.read(".coveragerc")
+          minimum = cfg.get("report", "fail_under", fallback="?")
           root = ET.parse("coverage.xml").getroot()
           rate = float(root.get("line-rate", 0)) * 100
           print("## API test coverage")
-          print(f"**Total : {rate:.1f} %** (minimum required: 70 %)")
+          print(f"**Total : {rate:.1f} %** (minimum required: {minimum} %)")
           print()
           print("| File | Coverage |")
           print("|---|---|")

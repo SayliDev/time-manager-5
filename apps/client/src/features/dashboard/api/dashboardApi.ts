@@ -32,6 +32,14 @@ export interface WorkSessionDto {
   mode: WorkMode;
   status: EntryStatus;
 }
+export interface TimeSummaryDto {
+  total_hours: number;
+  avg_weekly_hours: number;
+  avg_weekly_hours_delta: number;
+  overtime_hours: number;
+  late_count: number;
+  missing_count: number;
+}
 
 function toDayHours(dto: DailyHoursDto): DayHours {
   return {
@@ -62,6 +70,17 @@ export async function fetchWeekly(
   const params = new URLSearchParams({ from, to });
   return await request<WeeklyDto[]>(
     `/api/users/${userId}/hours/weekly?${params}`,
+  );
+}
+
+export async function fetchTimeSummary(
+  userId: string,
+  from: string,
+  to: string,
+): Promise<TimeSummaryDto> {
+  const params = new URLSearchParams({ from, to });
+  return await request<TimeSummaryDto>(
+    `/api/users/${userId}/time-summary?${params}`,
   );
 }
 
@@ -100,6 +119,9 @@ export const timeQueryKeys = {
 
   weekly: (userId: string, from: string, to: string) =>
     [...timeQueryKeys.user(userId), 'weekly', from, to] as const,
+
+  summary: (userId: string, from: string, to: string) =>
+    [...timeQueryKeys.user(userId), 'summary', from, to] as const,
 };
 
 export async function clockIn(mode: WorkMode): Promise<WorkSessionDto> {
