@@ -25,7 +25,7 @@ jobs:
           user, token = os.environ['HARBOR_USERNAME'], os.environ['HARBOR_TOKEN']
           if not user or not token:
               raise SystemExit('HARBOR_USERNAME ou HARBOR_TOKEN absent ou vide')
-          if user != f'robot$tm-{stage}+github-{stage}':
+          if user != f'robot$github-{stage}':
               raise SystemExit('Nom du robot différent de celui prévu pour cet environnement')
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, *args): return None
