@@ -269,3 +269,99 @@ jobs:
       - name: Stop stack
         if: always()
         run: docker compose down -v
+
+  check_harbor_images:
+    name: Validate Harbor images
+    needs: compose
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and scan without publishing
+        run: |
+          set -euo pipefail
+          for service in api client; do
+            ref="tm-$service:pr"
+            docker build --pull -f "apps/$service/Dockerfile.harbor" -t "$ref" "apps/$service"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image --image-src docker --severity CRITICAL --ignore-unfixed --exit-code 1 --no-progress "$ref"
+          done
+
+  publish_tm:
+    name: Publier les images dans Harbor DEV
+    needs: compose
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: preprod
+    concurrency:
+      group: time-manager-publish-develop
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    env:
+      REGISTRY: harbor.timemanager5.app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Construire les images du commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          for pair in api:backend client:frontend; do
+            app=${pair%:*}
+            image=${pair#*:}
+            docker build --pull --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              -f "apps/$app/Dockerfile.harbor" -t "$REGISTRY/tm-dev/$image:$GITHUB_SHA" "apps/$app"
+          done
+
+      - name: Vérifier les deux images avec Trivy avant tout envoi
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in frontend backend; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image \
+              --image-src docker --severity CRITICAL --ignore-unfixed --exit-code 1 \
+              --no-progress "$REGISTRY/tm-dev/$name:$GITHUB_SHA"
+          done
+
+      - name: Publier les tags du commit et actualiser dev-latest
+        shell: bash
+        env:
+          ROBOT: ${{ secrets.HARBOR_USERNAME }}
+          TOKEN: ${{ secrets.HARBOR_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$ROBOT" == 'robot$github-dev' && -n "$TOKEN" ]] || {
+            echo "::error::Vérifier HARBOR_USERNAME et HARBOR_TOKEN dans preprod"
+            exit 1
+          }
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d "$RUNNER_TEMP/tm-docker.XXXXXXXX")
+          trap 'docker logout "$REGISTRY" >/dev/null 2>&1 || true; rm -rf -- "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$TOKEN" | docker login "$REGISTRY" --username "$ROBOT" --password-stdin
+          unset TOKEN
+          short=${GITHUB_SHA:0:7}
+          for tag in "$GITHUB_SHA" "$short" dev-latest; do
+            if [[ "$tag" == dev-latest ]]; then
+              head=$(gh api "repos/$GITHUB_REPOSITORY/commits/develop" --jq .sha)
+              if [[ "$head" != "$GITHUB_SHA" ]]; then
+                echo "develop a avancé, dev-latest reste inchangé" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            fi
+            for name in frontend backend; do
+              repo="$REGISTRY/tm-dev/$name"
+              if [[ "$tag" != "$GITHUB_SHA" ]]; then
+                docker tag "$repo:$GITHUB_SHA" "$repo:$tag"
+              fi
+              docker push "$repo:$tag"
+              printf -- '- `%s:%s`\n' "$repo" "$tag" >> "$GITHUB_STEP_SUMMARY"
+            done
+          done
