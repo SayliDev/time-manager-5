@@ -290,7 +290,7 @@ jobs:
           done
 
   publish_tm:
-    name: Publier les images dans Harbor DEV
+    name: Publish images to Harbor (DEV)
     needs: compose
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
@@ -308,7 +308,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Construire les images du commit
+      - name: Build images for the current commit
         shell: bash
         run: |
           set -euo pipefail
@@ -320,7 +320,7 @@ jobs:
               -f "apps/$app/Dockerfile.harbor" -t "$REGISTRY/tm-dev/$image:$GITHUB_SHA" "apps/$app"
           done
 
-      - name: Vérifier les deux images avec Trivy avant tout envoi
+      - name: Scan both images with Trivy before publishing
         shell: bash
         run: |
           set -euo pipefail
@@ -330,7 +330,7 @@ jobs:
               --no-progress "$REGISTRY/tm-dev/$name:$GITHUB_SHA"
           done
 
-      - name: Publier les tags du commit et actualiser dev-latest
+      - name: Publish commit tags and update dev-latest
         shell: bash
         env:
           ROBOT: ${{ secrets.HARBOR_USERNAME }}
@@ -339,7 +339,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$ROBOT" == 'robot$github-dev' && -n "$TOKEN" ]] || {
-            echo "::error::Vérifier HARBOR_USERNAME et HARBOR_TOKEN dans preprod"
+            echo "::error::Check HARBOR_USERNAME and HARBOR_TOKEN in the preprod environment"
             exit 1
           }
           export DOCKER_CONFIG
@@ -352,7 +352,7 @@ jobs:
             if [[ "$tag" == dev-latest ]]; then
               head=$(gh api "repos/$GITHUB_REPOSITORY/commits/develop" --jq .sha)
               if [[ "$head" != "$GITHUB_SHA" ]]; then
-                echo "develop a avancé, dev-latest reste inchangé" >> "$GITHUB_STEP_SUMMARY"
+                echo "A newer commit is on develop. Leaving dev-latest unchanged." >> "$GITHUB_STEP_SUMMARY"
                 exit 0
               fi
             fi
