@@ -27,6 +27,8 @@ export interface Department {
   name: string;
 }
 
+export const teamQueryKeys = { all: ['teams'] as const };
+
 interface DepartmentDto {
   id_departement: number;
   name: string | null;
@@ -92,7 +94,7 @@ export async function updateTeam(
   });
 }
 
-export async function deleteTeam(teamId: string): Promise<void> {
+export async function archiveTeam(teamId: string): Promise<void> {
   await request<void>(`/api/teams/${encodeURIComponent(teamId)}`, {
     method: 'DELETE',
   });

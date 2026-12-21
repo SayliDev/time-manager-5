@@ -17,7 +17,7 @@ import {
 import { sileo } from 'sileo';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { fullName } from '@/data/mock';
+import { fullName } from '@/features/users/lib/names';
 import type { Team } from '@/features/teams/types';
 import { useUsers } from '@/features/users/hooks/useUsers';
 import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';

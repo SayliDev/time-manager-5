@@ -29,27 +29,9 @@ SET name = left(renamed_teams.name, 50 - length(renamed_teams.suffix))
 FROM renamed_teams
 WHERE team_row.id_team = renamed_teams.id_team;
 
-DO $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1
-        FROM pg_constraint constraint_row
-        WHERE constraint_row.conrelid = 'public.team'::regclass
-          AND constraint_row.contype = 'u'
-          AND cardinality(constraint_row.conkey) = 1
-          AND constraint_row.conkey @> ARRAY[(
-              SELECT attribute_row.attnum
-              FROM pg_attribute attribute_row
-              WHERE attribute_row.attrelid = 'public.team'::regclass
-                AND attribute_row.attname = 'name'
-                AND NOT attribute_row.attisdropped
-          )]::smallint[]
-    ) THEN
-        ALTER TABLE public.team
-            ADD CONSTRAINT team_name_unique UNIQUE (name);
-    END IF;
-END;
-$$;
+ALTER TABLE public.team
+    DROP CONSTRAINT IF EXISTS team_name_key,
+    DROP CONSTRAINT IF EXISTS team_name_unique;
 
 CREATE UNIQUE INDEX IF NOT EXISTS team_name_normalized_unique_idx
     ON public.team (lower(btrim(name)));

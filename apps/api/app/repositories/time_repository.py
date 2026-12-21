@@ -12,11 +12,11 @@ def load_scope(
     """Charge uniquement les données accessibles au compte à la date demandée.
 
     Un employé accède à lui-même ; un manager à ses équipes principales ou
-    supplémentaires et à lui-même ; un admin aux comptes actifs. Avec
-    include_member_teams, les équipes retournées sont limitées à celles dont
-    l’utilisateur est manager ou membre actif. Un filtre d’équipe non autorisé
-    produit 403. Les périodes d’affectation incluent start_at et excluent
-    end_at ; l’affectation retenue est la plus récente active ce jour-là.
+    supplémentaires et à lui-même ; un admin à tous les comptes et équipes
+    disponibles à la date demandée. include_member_teams ajoute l’équipe dont
+    l’utilisateur est membre actif à son périmètre. Un filtre d’équipe non
+    autorisé produit 403. Les périodes d’affectation incluent start_at et
+    excluent end_at ; l’affectation retenue est la plus récente active ce jour-là.
     user_id restreint le périmètre à ce compte, s’il y est autorisé ; since
     (date de Paris) ignore les sessions et congés antérieurs.
     """
@@ -31,44 +31,44 @@ def load_scope(
 
 def _load_allowed_teams(conn, user, team_id, day, *, include_member_teams=False):
     """Load permitted teams and reject an unauthorized team filter."""
-    teams = conn.execute("SELECT * FROM team ORDER BY name").fetchall()
+    teams = conn.execute(
+        """SELECT * FROM team
+           WHERE archived_at IS NULL OR archived_at>%s
+           ORDER BY name""",
+        (day,),
+    ).fetchall()
+    role = user["role"]
+    user_id = user["id_user"]
     additional_team_ids = set()
-    if user["role"] == "manager" or include_member_teams:
+    if role == "manager" or (include_member_teams and role != "admin"):
         additional_team_ids = {
             row["id_team"]
             for row in conn.execute(
                 "SELECT id_team FROM team_manager WHERE id_user=%s",
-                (user["id_user"],),
+                (user_id,),
             ).fetchall()
         }
     member_team_ids = set()
-    if include_member_teams:
+    if include_member_teams and role != "admin":
         assigned_team = conn.execute(
             """SELECT id_team FROM team_allocation
                WHERE id_user=%s AND start_at<=%s AND (end_at IS NULL OR end_at>%s)
                ORDER BY start_at DESC, id_team_allocation DESC LIMIT 1""",
-            (user["id_user"], day, day),
+            (user_id, day, day),
         ).fetchone()
         if assigned_team is not None:
             member_team_ids.add(assigned_team["id_team"])
-    allowed = [
-        t
-        for t in teams
-        if (
-            include_member_teams
-            and (
-                t["id_user"] == user["id_user"]
-                or t["id_team"] in additional_team_ids
-                or t["id_team"] in member_team_ids
+    if role == "admin":
+        visible_team_ids = {team["id_team"] for team in teams}
+    else:
+        visible_team_ids = set(additional_team_ids)
+        if role == "manager":
+            visible_team_ids.update(
+                team["id_team"] for team in teams if team["id_user"] == user_id
             )
-        )
-        or (not include_member_teams and user["role"] == "admin")
-        or (
-            not include_member_teams
-            and user["role"] == "manager"
-            and (t["id_user"] == user["id_user"] or t["id_team"] in additional_team_ids)
-        )
-    ]
+        if include_member_teams:
+            visible_team_ids.update(member_team_ids)
+    allowed = [team for team in teams if team["id_team"] in visible_team_ids]
     if team_id is not None and not any(t["id_team"] == team_id for t in allowed):
         raise HTTPException(403, "Équipe non autorisée.")
     if team_id is not None:

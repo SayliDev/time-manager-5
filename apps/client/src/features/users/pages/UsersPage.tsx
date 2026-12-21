@@ -34,7 +34,7 @@ export function UsersPage() {
   const { data: currentUser, isPending: currentUserLoading } = useCurrentUser();
   const canManage = currentUser ? isManagerRole(currentUser.role) : false;
   const { data: directory = [], isPending: usersLoading } = useUsers();
-  const { data: teams = [], isPending: teamsLoading } = useTeams(canManage);
+  const { data: teams = [], isLoading: teamsLoading } = useTeams(canManage);
   const memberIds = new Set(teams.flatMap((team) => team.memberIds));
   const users = canManage
     ? directory.filter((user) => memberIds.has(user.id))

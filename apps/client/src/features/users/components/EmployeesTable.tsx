@@ -11,8 +11,8 @@ import {
   type SortDescriptor,
 } from '@heroui/react';
 import { useMemo, useState } from 'react';
-import { getTeam } from '@/data/mock';
 import { fullName } from '@/features/users/lib/names';
+import { useTeams } from '@/features/teams/hooks/useTeams';
 import type { User } from '@/features/users/types';
 import { PresenceChip, RoleChip } from '@/shared/ui/StatusChips';
 import { UserAvatar } from '@/shared/ui/UserAvatar';
@@ -52,6 +52,9 @@ export function EmployeesTable({
     column: 'name',
     direction: 'ascending',
   });
+  const { data: teams = [] } = useTeams();
+  const teamName = (teamId: string | null) =>
+    teams.find((team) => team.id === teamId)?.name ?? '';
 
   const show = {
     team: !compact && users.some((u) => u.teamId !== null),
@@ -74,9 +77,7 @@ export function EmployeesTable({
         case 'createdAt':
           return (a.createdAt ?? '').localeCompare(b.createdAt ?? '');
         case 'team':
-          return (getTeam(a.teamId)?.name ?? '').localeCompare(
-            getTeam(b.teamId)?.name ?? '',
-          );
+          return teamName(a.teamId).localeCompare(teamName(b.teamId));
         default:
           return fullName(a).localeCompare(fullName(b));
       }
@@ -231,7 +232,7 @@ export function EmployeesTable({
                       {show.team ? (
                         <Table.Cell>
                           <span className='text-sm'>
-                            {getTeam(user.teamId)?.name ?? '—'}
+                            {teamName(user.teamId) || '—'}
                           </span>
                         </Table.Cell>
                       ) : null}

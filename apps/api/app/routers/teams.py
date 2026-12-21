@@ -8,8 +8,9 @@ from app.repositories.time_repository import load_scope
 from app.services.timekeeping_service import presence
 from app.services.time_service import PARIS
 from app.repositories.team import (
+    TeamAllocationConflict,
+    archive,
     create_with_members,
-    delete_with_relations,
     extra_managers_by_team,
     get_by_id,
     require_manager_roles,
@@ -39,24 +40,26 @@ class TeamUpdate(BaseModel):
 @router.post("/teams", response_model=Team, status_code=status.HTTP_201_CREATED)
 def create_team(payload: TeamCreate, user: dict = Depends(get_current_user)):
     """Create a team and its active member allocations."""
-    if user["role"] != "manager":
+    if user["role"] not in {"manager", "admin"}:
         raise HTTPException(
             status_code=403,
-            detail="Seuls les managers peuvent créer une équipe.",
+            detail="Seuls les managers et les administrateurs peuvent créer une équipe.",
         )
     if not payload.name.strip():
         raise HTTPException(status_code=422, detail="Le nom de l’équipe est obligatoire.")
-    if payload.id_manager != user["id_user"]:
-        raise HTTPException(status_code=403, detail="Un manager ne peut créer que ses propres équipes.")
-    if any(manager_id != user["id_user"] for manager_id in payload.manager_ids):
-        raise HTTPException(
-            status_code=403,
-            detail="Un manager ne peut créer une équipe qu’avec lui-même comme manager.",
-        )
-    if payload.id_manager in payload.member_ids:
+    if user["role"] == "manager":
+        if payload.id_manager != user["id_user"]:
+            raise HTTPException(status_code=403, detail="Un manager ne peut créer que ses propres équipes.")
+        if any(manager_id != user["id_user"] for manager_id in payload.manager_ids):
+            raise HTTPException(
+                status_code=403,
+                detail="Un manager ne peut créer une équipe qu’avec lui-même comme manager.",
+            )
+    all_manager_ids = {payload.id_manager, *payload.manager_ids}
+    if all_manager_ids.intersection(payload.member_ids):
         raise HTTPException(
             status_code=422,
-            detail="Le manager de l’équipe ne peut pas être ajouté comme membre.",
+            detail="Un manager de l’équipe ne peut pas être ajouté comme membre.",
         )
     extra_manager_ids = [
         manager_id
@@ -71,10 +74,13 @@ def create_team(payload: TeamCreate, user: dict = Depends(get_current_user)):
             id_user=payload.id_manager,
             id_departement=payload.id_departement,
             member_ids=payload.member_ids,
+            effective_date=datetime.now(timezone.utc).astimezone(PARIS).date(),
             extra_manager_ids=extra_manager_ids,
         )
+    except TeamAllocationConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
     except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error)) from error
+        raise HTTPException(status_code=422, detail=str(error)) from error
     except UniqueViolation as error:
         raise HTTPException(
             status_code=409,
@@ -103,20 +109,28 @@ def update_team(
     user: dict = Depends(get_current_user),
 ):
     """Update team details and close removed member allocations."""
-    if user["role"] != "manager":
-        raise HTTPException(status_code=403, detail="Seuls les managers peuvent modifier une équipe.")
+    if user["role"] not in {"manager", "admin"}:
+        raise HTTPException(
+            status_code=403,
+            detail="Seuls les managers et les administrateurs peuvent modifier une équipe.",
+        )
     team = get_by_id(team_id)
     if team is None:
         raise HTTPException(status_code=404, detail="Équipe introuvable.")
+    if team.get("archived_at") is not None:
+        raise HTTPException(status_code=404, detail="Cette équipe est archivée.")
     co_managers = extra_managers_by_team([team_id]).get(team_id, [])
-    if team["id_user"] != user["id_user"] and user["id_user"] not in co_managers:
+    if user["role"] != "admin" and (
+        team["id_user"] != user["id_user"] and user["id_user"] not in co_managers
+    ):
         raise HTTPException(status_code=403, detail="Vous ne pouvez pas modifier cette équipe.")
     if not payload.name.strip():
         raise HTTPException(status_code=422, detail="Le nom de l’équipe est obligatoire.")
-    if team["id_user"] in payload.member_ids:
+    team_manager_ids = {team["id_user"], *co_managers}
+    if team_manager_ids.intersection(payload.member_ids):
         raise HTTPException(
             status_code=422,
-            detail="Le manager de l’équipe ne peut pas être ajouté comme membre.",
+            detail="Un manager de l’équipe ne peut pas être ajouté comme membre.",
         )
     try:
         updated = update_with_members(
@@ -134,38 +148,37 @@ def update_team(
         ) from error
     except ForeignKeyViolation as error:
         raise HTTPException(status_code=422, detail="Département ou membre introuvable.") from error
+    except TeamAllocationConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
     if updated is None:
         raise HTTPException(status_code=404, detail="Équipe introuvable.")
     return None
 
 
-@router.get("/departments")
-def departments(user: dict = Depends(get_current_user)):
-    """List departments available when creating a team."""
-    del user
-    return departement_repository.get_all()
-
-
 @router.delete("/teams/{team_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_team(team_id: int, user: dict = Depends(get_current_user)):
-    """Delete a team and detach its members without deleting user accounts."""
+    """Archive a team and close its active member allocations."""
     team = get_by_id(team_id)
     if team is None:
-        raise HTTPException(status_code=404, detail="Équipe introuvable.")
+        raise HTTPException(
+            status_code=404,
+            detail="L’équipe à archiver est introuvable. Vérifiez la liste des équipes et réessayez.",
+        )
     if user["role"] != "admin":
         if user["role"] != "manager":
-            raise HTTPException(status_code=403, detail="Droits insuffisants")
+            raise HTTPException(
+                status_code=403,
+                detail="Seuls les managers et les administrateurs peuvent archiver une équipe.",
+            )
         co_managers = extra_managers_by_team([team_id]).get(team_id, [])
         if team["id_user"] != user["id_user"] and user["id_user"] not in co_managers:
-            raise HTTPException(status_code=403, detail="Vous ne pouvez pas supprimer cette équipe.")
-    try:
-        deleted = delete_with_relations(team_id)
-    except ForeignKeyViolation as error:
-        raise HTTPException(
-            status_code=409,
-            detail="Cette équipe est encore liée à des données et ne peut pas être supprimée.",
-        ) from error
-    if not deleted:
+            raise HTTPException(status_code=403, detail="Vous ne pouvez pas archiver cette équipe.")
+    if team.get("archived_at") is not None:
+        raise HTTPException(status_code=404, detail="Cette équipe est déjà archivée.")
+    archived = archive(team_id, datetime.now(timezone.utc).astimezone(PARIS).date())
+    if not archived:
         raise HTTPException(status_code=404, detail="Équipe introuvable.")
     return None
 

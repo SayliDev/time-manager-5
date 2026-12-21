@@ -17,14 +17,9 @@ import {
 } from '@heroui/react';
 import { sileo } from 'sileo';
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { fullName, getUser, initials } from '@/data/mock';
-import { queryKeys, useTeams } from '@/data/mockQueries';
-import {
-  createTeam,
-  deleteTeam as deleteTeamApi,
-  updateTeam as updateTeamApi,
-} from '@/features/teams/api/teamsApi';
+import { fullName, initials } from '@/features/users/lib/names';
+import { useTeams } from '@/features/teams/hooks/useTeams';
+import { useTeamsMutations } from '@/features/teams/hooks/useTeamsMutations';
 import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
 import { useUsers } from '@/features/users/hooks/useUsers';
 import { TeamFormModal } from '@/features/teams/components/TeamFormModal';
@@ -54,14 +49,15 @@ export function TeamsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editTeam, setEditTeam] = useState<Team | null>(null);
   const [viewTeam, setViewTeam] = useState<Team | null>(null);
-  const [deleteTeam, setDeleteTeam] = useState<Team | null>(null);
+  const [teamToArchive, setTeamToArchive] = useState<Team | null>(null);
 
   const { data: teams = [], isPending: teamsLoading } = useTeams();
   const { data: currentUser } = useCurrentUser();
+  const canManageTeams =
+    currentUser?.role === 'manager' || currentUser?.role === 'admin';
   const { data: users = [] } = useUsers();
-  const queryClient = useQueryClient();
-  const findUser = (id: string | undefined) =>
-    users.find((user) => user.id === id) ?? getUser(id);
+  const { create, update, archive } = useTeamsMutations();
+  const findUser = (id: string | undefined) => users.find((user) => user.id === id);
   const departmentNames = [
     ...new Set(teams.map((team) => team.departmentName).filter(Boolean)),
   ].sort();
@@ -85,6 +81,9 @@ export function TeamsPage() {
   const viewManagers = viewManagerIds
     .map((id) => findUser(id))
     .filter((user) => user !== undefined);
+  const canEditViewedTeam =
+    currentUser?.role === 'admin' ||
+    (currentUser?.role === 'manager' && viewManagerIds.includes(currentUser.id));
 
   return (
     <>
@@ -100,7 +99,7 @@ export function TeamsPage() {
             {Array.from({ length: 3 }, (_, i) => (
               <TeamCardSkeleton key={i} />
             ))}
-            {currentUser?.role === 'manager' ? (
+            {canManageTeams ? (
               <div className={newTeamTileClassName}>
                 <NewTeamTileContent />
               </div>
@@ -112,6 +111,9 @@ export function TeamsPage() {
           {teams.map((team) => {
             const managerIds =
               team.managerIds.length > 0 ? team.managerIds : [team.managerId];
+            const canManageTeam =
+              currentUser?.role === 'admin' ||
+              (currentUser?.role === 'manager' && managerIds.includes(currentUser.id));
             const teamManagers = managerIds
               .map((id) => findUser(id))
               .filter((user) => user !== undefined);
@@ -142,16 +144,18 @@ export function TeamsPage() {
                     ) : null}
                     <Card.Title className='truncate'>{team.name}</Card.Title>
                   </div>
-                  <Button
-                    isIconOnly
-                    aria-label={`Supprimer ${team.name}`}
-                    className='relative z-10'
-                    size='sm'
-                    variant='ghost'
-                    onPress={() => setDeleteTeam(team)}
-                  >
-                    <TrashBin className='text-danger' />
-                  </Button>
+                  {canManageTeam ? (
+                    <Button
+                      isIconOnly
+                      aria-label={`Archiver ${team.name}`}
+                      className='relative z-10'
+                      size='sm'
+                      variant='ghost'
+                      onPress={() => setTeamToArchive(team)}
+                    >
+                      <TrashBin className='text-danger' />
+                    </Button>
+                  ) : null}
                 </Card.Header>
 
                 <Card.Content className='flex flex-col gap-4'>
@@ -240,7 +244,7 @@ export function TeamsPage() {
             );
           })}
 
-          {currentUser?.role === 'manager' ? (
+          {canManageTeams ? (
             <button
               className={newTeamTileClassName}
               type='button'
@@ -328,10 +332,12 @@ export function TeamsPage() {
                   <Button slot='close' variant='tertiary'>
                     Fermer
                   </Button>
-                  <Button onPress={() => openEdit(viewTeam)}>
-                    <Pencil />
-                    Modifier l’équipe
-                  </Button>
+                  {canEditViewedTeam ? (
+                    <Button onPress={() => openEdit(viewTeam)}>
+                      <Pencil />
+                      Modifier l’équipe
+                    </Button>
+                  ) : null}
                 </Drawer.Footer>
               </>
             ) : null}
@@ -344,45 +350,35 @@ export function TeamsPage() {
         key={editTeam?.id ?? 'new'}
         team={editTeam}
         onCreate={async (input) => {
-          const createdTeam = await createTeam(input);
-          queryClient.setQueryData<Team[]>(queryKeys.teams, (current = []) => [
-            ...current,
-            createdTeam,
-          ]);
-          await queryClient.invalidateQueries({ queryKey: queryKeys.teams });
+          await create.mutateAsync(input);
         }}
-        onUpdate={async (teamId, input) => {
-          await updateTeamApi(teamId, input);
-          await queryClient.invalidateQueries({ queryKey: queryKeys.teams });
-        }}
+        onUpdate={(teamId, input) => update.mutateAsync({ teamId, input })}
         onOpenChange={setFormOpen}
       />
       <ConfirmDialog
-        confirmLabel='Supprimer l’équipe'
+        confirmLabel='Archiver l’équipe'
         description={
           <>
-            L’équipe <strong>{deleteTeam?.name}</strong> sera supprimée. Ses
-            membres ne seront pas supprimés : ils seront simplement détachés de
-            l’équipe.
+            L’équipe <strong>{teamToArchive?.name}</strong> sera archivée. Son
+            historique d’affectation sera conservé et ses membres seront
+            détachés à partir d’aujourd’hui.
           </>
         }
-        isOpen={deleteTeam !== null}
-        title='Supprimer cette équipe ?'
+        isOpen={teamToArchive !== null}
+        isPending={archive.isPending}
+        title='Archiver cette équipe ?'
         onConfirm={async () => {
-          if (!deleteTeam) return;
+          if (!teamToArchive) return;
           try {
-            await deleteTeamApi(deleteTeam.id);
-            queryClient.setQueryData<Team[]>(queryKeys.teams, (current = []) =>
-              current.filter((team) => team.id !== deleteTeam.id),
-            );
-            await queryClient.invalidateQueries({ queryKey: queryKeys.teams });
+            await archive.mutateAsync(teamToArchive.id);
+            setTeamToArchive(null);
             sileo.success({
-              title: 'Équipe supprimée',
-              description: `« ${deleteTeam.name} » a été supprimée.`,
+              title: 'Équipe archivée',
+              description: `« ${teamToArchive.name} » a été archivée.`,
             });
           } catch (error) {
             sileo.error({
-              title: 'Suppression impossible',
+              title: 'Archivage impossible',
               description:
                 error instanceof Error
                   ? error.message
@@ -390,7 +386,7 @@ export function TeamsPage() {
             });
           }
         }}
-        onOpenChange={(open) => !open && setDeleteTeam(null)}
+        onOpenChange={(open) => !open && setTeamToArchive(null)}
       />
     </>
   );
