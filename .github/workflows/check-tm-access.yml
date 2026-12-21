@@ -1,0 +1,73 @@
+name: Vérifier les accès TM
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop, main]
+    paths: ['.github/workflows/check-tm-access.yml']
+permissions: {}
+jobs:
+  check:
+    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'preprod' }}
+    env:
+      STAGE: ${{ github.ref == 'refs/heads/main' && 'prod' || 'dev' }}
+    steps:
+      - name: Harbor - vérifier les droits du robot
+        env:
+          HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
+          HARBOR_TOKEN: ${{ secrets.HARBOR_TOKEN }}
+        shell: python
+        run: |
+          import os, base64, json, urllib.request, urllib.error
+          stage = os.environ['STAGE']
+          user, token = os.environ['HARBOR_USERNAME'], os.environ['HARBOR_TOKEN']
+          if not user or not token:
+              raise SystemExit('HARBOR_USERNAME ou HARBOR_TOKEN absent ou vide')
+          if user != f'robot$tm-{stage}+github-{stage}':
+              raise SystemExit('Nom du robot différent de celui prévu pour cet environnement')
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args): return None
+          client = urllib.request.build_opener(NoRedirect)
+          auth = base64.b64encode(f'{user}:{token}'.encode()).decode()
+          for image in ('frontend', 'backend'):
+              repo = f'tm-{stage}/{image}'
+              url = f'https://harbor.timemanager5.app/service/token?service=harbor-registry&scope=repository:{repo}:pull,push'
+              req = urllib.request.Request(url, headers={'Authorization':'Basic '+auth})
+              try:
+                  with client.open(req, timeout=15) as r:
+                      jwt = json.load(r)['token']
+                  claims = json.loads(base64.urlsafe_b64decode(jwt.split('.')[1]+'==='))
+                  ok = any(a.get('name') == repo and {'pull','push'} <= set(a.get('actions') or []) for a in claims.get('access') or [])
+              except urllib.error.HTTPError as e:
+                  raise SystemExit(f'Harbor HTTP {e.code} pour {repo}')
+              except Exception:
+                  raise SystemExit('Harbor inaccessible, erreur TLS ou réponse inattendue')
+              if not ok: raise SystemExit(f'Droits pull/push insuffisants pour {repo}')
+              print(f'{repo} — pull et push accordés')
+      - name: GitHub - vérifier le jeton et le dépôt Helm
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ secrets.CHARTS_TOKEN }}
+        run: |
+          set -eu
+          test -n "$GH_TOKEN" || { echo "CHARTS_TOKEN absent ou vide"; exit 1; }
+          gh api user --silent
+          gh api "repos/Math1304/charts-time-manager/contents/chart/values/$STAGE.json?ref=main" --silent
+          echo "Jeton valide et fichier $STAGE.json accessible"
+          python3 - <<'PY'
+          import os, base64, urllib.request, urllib.error
+          auth = base64.b64encode(('x-access-token:'+os.environ['GH_TOKEN']).encode()).decode()
+          url = 'https://github.com/Math1304/charts-time-manager.git/info/refs?service=git-receive-pack'
+          req = urllib.request.Request(url, headers={'Authorization':'Basic '+auth})
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args): return None
+          try:
+              with urllib.request.build_opener(NoRedirect).open(req, timeout=15) as r:
+                  if r.headers.get_content_type() != 'application/x-git-receive-pack-advertisement':
+                      raise SystemExit('Réponse Git inattendue')
+          except urllib.error.HTTPError as e:
+              raise SystemExit(f'Accès au service de push Git refusé, HTTP {e.code}')
+          print('Service de push Git accessible. Aucune écriture effectuée.')
+          PY
