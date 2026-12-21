@@ -108,5 +108,6 @@ def callback(request: Request):
         }
     )
     return RedirectResponse(
-        f"http://localhost:{CLIENT_PORT}/auth/callback#token={jwt_token}"
+        (os.getenv("FRONTEND_URL") or f"http://localhost:{CLIENT_PORT}").rstrip("/")
+        + f"/auth/callback#token={jwt_token}"
     )
