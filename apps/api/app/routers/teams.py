@@ -37,7 +37,13 @@ class TeamUpdate(BaseModel):
     member_ids: list[int] = Field(default_factory=list)
 
 
-@router.post("/teams", response_model=Team, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/teams",
+    response_model=Team,
+    status_code=status.HTTP_201_CREATED,
+    summary="Créer une équipe",
+    description="Création réservée aux managers et aux administrateurs.",
+)
 def create_team(payload: TeamCreate, user: dict = Depends(get_current_user)):
     """Create a team and its active member allocations."""
     if user["role"] not in {"manager", "admin"}:
@@ -102,7 +108,12 @@ def create_team(payload: TeamCreate, user: dict = Depends(get_current_user)):
     }
 
 
-@router.put("/teams/{team_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.put(
+    "/teams/{team_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Modifier une équipe",
+    description="Met à jour les informations et les membres d’une équipe active.",
+)
 def update_team(
     team_id: int,
     payload: TeamUpdate,
@@ -157,7 +168,15 @@ def update_team(
     return None
 
 
-@router.delete("/teams/{team_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/teams/{team_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Archiver une équipe",
+    description=(
+        "Clôt les affectations actives et conserve l’historique de l’équipe. "
+        "Action réservée aux admins et aux managers de cette équipe."
+    ),
+)
 def delete_team(team_id: int, user: dict = Depends(get_current_user)):
     """Archive a team and close its active member allocations."""
     team = get_by_id(team_id)
@@ -183,7 +202,15 @@ def delete_team(team_id: int, user: dict = Depends(get_current_user)):
     return None
 
 
-@router.get("/teams", response_model=list[Team])
+@router.get(
+    "/teams",
+    response_model=list[Team],
+    summary="Lister les équipes accessibles",
+    description=(
+        "Retourne les équipes accessibles à l’utilisateur avec leurs membres "
+        "et leurs indicateurs actuels."
+    ),
+)
 def teams(user: dict = Depends(get_current_user)):
     """Liste les équipes gérées et leurs indicateurs calculés sur les membres actifs.
 
