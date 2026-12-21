@@ -3,6 +3,8 @@
 ## Backend
 
 - `cd apps/api && pytest`: unit and API tests.
+- `cd apps/api && pytest --cov --cov-report=term-missing`: same, with the coverage report
+  (the CI requires at least 70 %, see `docs/ci.md`).
 - `cd apps/api && ruff check .`: static checks.
 
 ## Frontend
