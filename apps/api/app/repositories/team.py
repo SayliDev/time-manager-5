@@ -35,7 +35,7 @@ def _validate_active_members(
         return
 
     cursor.execute(
-        """SELECT id_user, desactive_at
+        """SELECT id_user, desactive_at, role
            FROM public.users
            WHERE id_user=ANY(%s)
            ORDER BY id_user
@@ -48,6 +48,8 @@ def _validate_active_members(
         raise ValueError("Un membre sélectionné est introuvable.")
     if any(found[user_id]["desactive_at"] is not None for user_id in ids):
         raise ValueError("Un membre désactivé ne peut pas être affecté à une équipe.")
+    if any(found[user_id]["role"] != "employe" for user_id in ids):
+        raise ValueError("Seuls les employés peuvent être membres d’une équipe.")
 
     query = """SELECT id_user
                FROM public.team_allocation

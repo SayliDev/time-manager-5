@@ -236,10 +236,12 @@ def get_password_hash_by_id(record_id: int) -> str | None:
             return result["password_hash"] if result else None
 
 def get_team_candidates(team_id: int | None = None) -> list[dict[str, Any]]:
-    """Active users eligible as team members.
+    """Active employees eligible as team members.
 
-    Without *team_id*: unassigned users only (creation).
-    With *team_id*: unassigned users + users currently in that team (update).
+    Managers and administrators are excluded: they can manage a team,
+    but they are not listed as employees.
+    Without *team_id*: unassigned employees only (creation).
+    With *team_id*: unassigned employees + employees currently in that team (update).
     """
     from datetime import date
     today = date.today()
@@ -262,6 +264,7 @@ def get_team_candidates(team_id: int | None = None) -> list[dict[str, Any]]:
         """
         SELECT {cols} FROM {tbl} u
         WHERE u.desactive_at IS NULL
+          AND u.role = 'employe'
           AND (
               NOT EXISTS (
                   SELECT 1 FROM team_allocation ta

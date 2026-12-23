@@ -238,7 +238,7 @@ export function TeamFormModal({
                   Sélectionnez les collaborateurs de cette équipe.
                 </Description>
                 <div className='grid max-h-48 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-separator p-3 sm:grid-cols-2'>
-                  {memberCandidates.filter((u) => u.id !== currentUser?.id).map((u) => (
+                  {memberCandidates.map((u) => (
                       <Checkbox key={u.id} value={u.id}>
                         <Checkbox.Content>
                           <Checkbox.Control>

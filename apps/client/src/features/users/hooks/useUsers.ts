@@ -18,10 +18,14 @@ export function useUsers() {
   });
 }
 
+const selectTeamMemberCandidates = (users: User[]) =>
+  users.filter((user) => user.role === 'employee' && user.deactivatedAt === null);
+
 export function useTeamCandidates(mode: 'creation' | 'update', teamId?: string) {
   return useQuery({
     queryKey: [...usersQueryKeys.all, 'team-candidates', mode, teamId],
     queryFn: () => fetchTeamCandidates(mode, teamId),
+    select: selectTeamMemberCandidates,
   });
 }
 
