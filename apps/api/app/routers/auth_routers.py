@@ -8,11 +8,18 @@ from app.services.users_service import (
     get_password_hash_by_id,
     get_user_by_email,
 )
+from app.dependencies import get_current_user
 
 router = APIRouter(
     prefix="/api/auth",
     tags=["Authentication"],
 )
+
+
+@router.get("/me")
+def me(user: dict = Depends(get_current_user)):
+    """Return the authenticated user's public profile."""
+    return user
 
 
 @router.post("/login")

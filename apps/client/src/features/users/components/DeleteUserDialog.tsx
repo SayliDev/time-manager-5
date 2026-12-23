@@ -24,25 +24,26 @@ export function DeleteUserDialog({ user, onClose }: DeleteUserDialogProps) {
         </>
       }
       isOpen={user !== null}
+      isPending={deactivate.isPending}
       title='Supprimer cet employé ?'
-      onConfirm={() => {
+      onConfirm={async () => {
         if (!user) return;
-        deactivate.mutate(user.id, {
-          onSuccess: () =>
-            sileo.success({
-              title: 'Employé supprimé',
-              description: `${name} a été retiré.`,
-            }),
-          onError: (error) =>
-            sileo.error({
-              title: 'Suppression impossible',
-              description:
-                error instanceof ApiError
-                  ? error.detail
-                  : 'Une erreur est survenue.',
-            }),
-        });
-        onClose();
+        try {
+          await deactivate.mutateAsync(user.id);
+          sileo.success({
+            title: 'Employé supprimé',
+            description: `${name} a été retiré.`,
+          });
+          onClose();
+        } catch (error) {
+          sileo.error({
+            title: 'Suppression impossible',
+            description:
+              error instanceof ApiError
+                ? error.detail
+                : 'Une erreur est survenue.',
+          });
+        }
       }}
       onOpenChange={(open) => !open && onClose()}
     />

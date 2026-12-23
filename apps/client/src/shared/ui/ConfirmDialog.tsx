@@ -9,7 +9,8 @@ interface ConfirmDialogProps {
   confirmLabel?: string;
   cancelLabel?: string;
   status?: 'danger' | 'warning' | 'accent' | 'success';
-  onConfirm: () => void;
+  isPending?: boolean;
+  onConfirm: () => void | Promise<void>;
 }
 
 export function ConfirmDialog({
@@ -20,13 +21,16 @@ export function ConfirmDialog({
   confirmLabel = 'Confirmer',
   cancelLabel = 'Annuler',
   status = 'danger',
+  isPending = false,
   onConfirm,
 }: ConfirmDialogProps) {
   return (
     <AlertDialog.Backdrop
       isOpen={isOpen}
       variant='blur'
-      onOpenChange={onOpenChange}
+      onOpenChange={(open) => {
+        if (open || !isPending) onOpenChange(open);
+      }}
     >
       <AlertDialog.Container>
         <AlertDialog.Dialog className='sm:max-w-[420px]'>
@@ -53,11 +57,12 @@ export function ConfirmDialog({
             </p>
           </AlertDialog.Body>
           <AlertDialog.Footer>
-            <Button slot='close' variant='tertiary'>
+            <Button isDisabled={isPending} slot='close' variant='tertiary'>
               {cancelLabel}
             </Button>
             <Button
-              slot='close'
+              isDisabled={isPending}
+              isPending={isPending}
               variant={status === 'danger' ? 'danger' : 'primary'}
               onPress={onConfirm}
             >

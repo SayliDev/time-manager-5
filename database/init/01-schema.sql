@@ -57,10 +57,22 @@ CREATE TABLE public.team (
     id_team INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name VARCHAR(50) NOT NULL,
     description TEXT,
-    id_user INTEGER NOT NULL REFERENCES public.users(id_user),
+    archived_at DATE,
     id_departement INTEGER NOT NULL
         REFERENCES public.departement(id_departement)
 );
+
+CREATE TABLE public.team_manager (
+    id_team INTEGER NOT NULL REFERENCES public.team(id_team) ON DELETE CASCADE,
+    id_user INTEGER NOT NULL REFERENCES public.users(id_user) ON DELETE CASCADE,
+    PRIMARY KEY (id_team, id_user)
+);
+
+CREATE INDEX team_manager_user_idx ON public.team_manager (id_user);
+
+CREATE UNIQUE INDEX team_name_normalized_unique_idx
+    ON public.team (lower(btrim(name)))
+    WHERE archived_at IS NULL;
 
 CREATE TABLE public.team_allocation (
     id_team_allocation INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

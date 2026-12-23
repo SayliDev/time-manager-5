@@ -83,6 +83,13 @@ export async function fetchUsers(): Promise<User[]> {
   return users.map(toUser);
 }
 
+export async function fetchTeamCandidates(mode: 'creation' | 'update', teamId?: string): Promise<User[]> {
+  const params = new URLSearchParams({ mode });
+  if (teamId) params.set('team_id', teamId);
+  const users = await request<UserDto[]>(`/api/getTeamCandidates?${params}`);
+  return users.map(toUser);
+}
+
 export async function fetchUser(id: string): Promise<User> {
   const user = await request<UserDto>(
     `/api/getUsers/${encodeURIComponent(id)}`,
