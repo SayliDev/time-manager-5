@@ -86,6 +86,7 @@ def _load_timekeeping_data(conn, users, since=None):
     """Load sessions, contracts and leave for the selected users.
 
     since drops older sessions and leave; contracts are always loaded.
+    leave_absence and holiday are both returned as leaves.
     """
     if not users:
         return {"sessions": [], "contracts": [], "leaves": []}
@@ -111,9 +112,17 @@ def _load_timekeeping_data(conn, users, since=None):
         "SELECT * FROM contract WHERE id_user=ANY(%s) ORDER BY start_date DESC, id_contract DESC",
         (user_ids,),
     ).fetchall()
+    # Holiday periods count as leave, so dashboard presence treats a booked
+    # holiday the same way as leave_absence.
     leaves = conn.execute(
-        "SELECT * FROM leave_absence WHERE id_user=ANY(%s)" + leave_filter,
-        leave_params,
+        "SELECT id_user, start_date, end_date FROM leave_absence"
+        " WHERE id_user=ANY(%s)"
+        + leave_filter
+        + " UNION ALL"
+        " SELECT id_user, start_date, end_date FROM holiday"
+        " WHERE id_user=ANY(%s)"
+        + leave_filter,
+        leave_params + leave_params,
     ).fetchall()
     return {
         "sessions": sessions,
