@@ -36,7 +36,7 @@ CASES = [
          nullable="end_date", change="contract_type",
          protected="id_contract", wrapped_delete=True),
     dict(module="team", table="team", pk="id_team",
-         create=dict(name="Dev", id_user=2, id_departement=1),
+         create=dict(name="Dev", manager_ids=[2, 3, 2], id_departement=1),
          defaults=dict(description=None),
          nullable="description", change="name",
          protected="id_team", wrapped_delete=True),
@@ -126,13 +126,20 @@ def test_get_by_id(crud, case, db, sql_text, check_context, exists):
 
 
 def test_create_values_defaults_and_return(crud, case, db, sql_text, check_context):
-    expected = {case["pk"]: 42, **case["create"], **case["defaults"]}
+    fields = {k: v for k, v in case["create"].items() if k != "manager_ids"}
+    expected = {case["pk"]: 42, **fields, **case["defaults"]}
     if case["module"] == "users_repositories":
         expected.pop("password_hash")
     db.cursor.fetchone.return_value = expected
     assert crud.create(**case["create"]) == expected
-    db.cursor.execute.assert_called_once()
-    query = sql_text(db)
+    if case["module"] == "team":
+        assert db.cursor.execute.call_count == 3
+        for index, manager_id in enumerate((2, 3), start=1):
+            assert_table(sql_text(db, index), "into", "team_manager")
+            assert db.cursor.execute.call_args_list[index].args[1] == (42, manager_id)
+    else:
+        db.cursor.execute.assert_called_once()
+    query = sql_text(db, 0)
     assert_table(query, "into", case["table"])
     match = re.search(
     r'insert\s+into\s+[\w."]+\s*\((.*?)\)\s*values\s*\((.*?)\)',
@@ -142,14 +149,27 @@ def test_create_values_defaults_and_return(crud, case, db, sql_text, check_conte
     assert match is not None, f"INSERT non reconnu : {query}"
     columns = [name.strip() for name in match[1].split(",")]
     placeholders = [item.strip() for item in match[2].split(",")]
-    params = db.cursor.execute.call_args.args[1]
+    params = db.cursor.execute.call_args_list[0].args[1]
     assert len(columns) == len(params)
     assert placeholders == ["%s"] * len(columns)
-    assert dict(zip(columns, params)) == {**case["create"], **case["defaults"]}
+    assert dict(zip(columns, params)) == {**fields, **case["defaults"]}
     assert "returning " in query
     if case["module"] == "users_repositories":
         assert_public_projection(query)
     check_context(db)
+
+
+def test_team_create_manager_insert_error_is_propagated(db):
+    team = db.load("team")
+    db.cursor.fetchone.return_value = {"id_team": 42}
+    error = ForeignKeyViolation("Manager introuvable")
+    db.cursor.execute.side_effect = [None, error]
+
+    with pytest.raises(ForeignKeyViolation) as caught:
+        team.create(name="Dev", manager_ids=[2], id_departement=1)
+
+    assert caught.value is error
+    assert db.connection.__exit__.call_args.args[1] is error
 
 
 def test_create_missing_return_raises(crud, case, db):
