@@ -19,7 +19,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { fullName } from '@/features/users/lib/names';
 import type { Team } from '@/features/teams/types';
-import { useUsers } from '@/features/users/hooks/useUsers';
+import { useUsers, useTeamCandidates } from '@/features/users/hooks/useUsers';
 import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
 import { fetchDepartments, type CreateTeamInput } from '@/features/teams/api/teamsApi';
 import { ApiError } from '@/shared/api/client';
@@ -44,6 +44,10 @@ export function TeamFormModal({
   const [nameError, setNameError] = useState('');
   const { data: users = [] } = useUsers();
   const { data: currentUser } = useCurrentUser();
+  const { data: memberCandidates = [] } = useTeamCandidates(
+    isEdit ? 'update' : 'creation',
+    team?.id,
+  );
   const { data: departments = [] } = useQuery({
     queryKey: ['departments'],
     queryFn: fetchDepartments,
@@ -63,11 +67,6 @@ export function TeamFormModal({
     const departmentId = String(formData.get('departmentId') ?? '');
     const memberIds = formData.getAll('members').map(String);
     setNameError('');
-    const managerId =
-      currentUser?.role === 'manager' && currentUser.id
-        ? currentUser.id
-        : (selectedManagerIds[0] ?? '');
-    const managerIds = selectedManagerIds.filter((id) => id !== managerId);
     try {
       if (selectedManagerIds.length === 0) {
         throw new Error('Choisissez au moins un manager.');
@@ -82,8 +81,7 @@ export function TeamFormModal({
       const input = {
         name,
         description,
-        managerId,
-        managerIds,
+        managerIds: selectedManagerIds,
         memberIds,
         departmentId,
       };
@@ -204,7 +202,7 @@ export function TeamFormModal({
 
               <Select
                 isRequired
-                defaultValue={departments[0]?.id}
+                defaultValue={team?.departmentId ?? departments[0]?.id}
                 fullWidth
                 name='departmentId'
                 placeholder='Choisir un département'
@@ -232,9 +230,7 @@ export function TeamFormModal({
               </Select>
 
               <CheckboxGroup
-                defaultValue={team?.memberIds.filter(
-                  (memberId) => memberId !== team.managerId,
-                ) ?? []}
+                defaultValue={team?.memberIds ?? []}
                 name='members'
               >
                 <Label>Membres</Label>
@@ -242,13 +238,7 @@ export function TeamFormModal({
                   Sélectionnez les collaborateurs de cette équipe.
                 </Description>
                 <div className='grid max-h-48 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-separator p-3 sm:grid-cols-2'>
-                  {users
-                    .filter(
-                      (user) =>
-                        currentUser?.role !== 'manager' ||
-                        user.id !== (team?.managerId ?? currentUser.id),
-                    )
-                    .map((u) => (
+                  {memberCandidates.filter((u) => u.id !== currentUser?.id).map((u) => (
                       <Checkbox key={u.id} value={u.id}>
                         <Checkbox.Content>
                           <Checkbox.Control>

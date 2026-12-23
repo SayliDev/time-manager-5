@@ -206,6 +206,8 @@ def test_update_protected_field_rejected(crud, case, db):
 
 @pytest.mark.parametrize("exists", [True, False], ids=["deleted", "missing"])
 def test_delete(crud, case, db, sql_text, check_context, exists):
+    if case["module"] == "team":
+        pytest.skip("Les équipes sont archivées pour préserver leur historique.")
     db.cursor.fetchone.return_value = (42,) if exists else None
     assert crud.delete(42) is exists
     db.cursor.execute.assert_called_once()
@@ -219,6 +221,8 @@ def test_delete(crud, case, db, sql_text, check_context, exists):
 
 
 def test_delete_foreign_key_error(crud, case, db):
+    if case["module"] == "team":
+        pytest.skip("L’archivage d’une équipe ne supprime pas ses références.")
     error = ForeignKeyViolation("Référence existante")
     db.cursor.execute.side_effect = error
     expected_type = ValueError if case["wrapped_delete"] else ForeignKeyViolation
@@ -260,9 +264,39 @@ def test_transaction_exit_error_not_hidden(crud, case, db, operation):
             crud.create(**case["create"])
         elif operation == "update":
             crud.update(42, **{case["nullable"]: None})
+        elif case["module"] == "team":
+            crud.archive(42, DAY)
         else:
             crud.delete(42)
     assert caught.value is error
+
+
+@pytest.mark.parametrize("exists", [True, False], ids=["archived", "missing"])
+def test_team_archive_closes_active_allocations_and_preserves_history(
+    db, sql_text, check_context, exists,
+):
+    team = db.load("team")
+    db.cursor.fetchone.return_value = (42,) if exists else None
+
+    assert team.archive(42, DAY) is exists
+
+    assert db.cursor.execute.call_count == 2
+    allocation_query = sql_text(db, 0)
+    assert_table(allocation_query, "update", "team_allocation")
+    assert "set end_at=%s" in allocation_query
+    assert "where id_team=%s" in allocation_query
+    assert "start_at<=%s" in allocation_query
+    assert "end_at is null or end_at>%s" in allocation_query
+    assert "delete " not in allocation_query
+    assert db.cursor.execute.call_args_list[0].args[1] == (DAY, 42, DAY, DAY)
+
+    team_query = sql_text(db, 1)
+    assert_table(team_query, "update", "team")
+    assert "set archived_at=%s" in team_query
+    assert "where id_team=%s and archived_at is null" in team_query
+    assert "returning id_team" in team_query
+    assert db.cursor.execute.call_args_list[1].args[1] == (DAY, 42)
+    check_context(db, dictionaries=False)
 
 
 @pytest.mark.parametrize("exists", [True, False], ids=["found", "missing"])

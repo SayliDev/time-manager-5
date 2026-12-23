@@ -16,7 +16,6 @@ from app.db.database_conn import get_connection
 MODIFIABLE_FIELDS = frozenset({
     "name",
     "description",
-    "id_user",
     "id_departement",
 })
 
@@ -117,15 +116,11 @@ def archive(team_id: int, archived_at: date) -> bool:
 def create(
     *,
     name: str,
-    id_user: int,
+    manager_ids: list[int],
     id_departement: int,
     description: str | None = None,
 ) -> dict[str, Any]:
-    """Crée une équipe et retourne la ligne créée.
-
-    id_user désigne le responsable de l'équipe.
-    L'utilisateur et le département doivent déjà exister.
-    """
+    """Create a team and all manager relationships atomically."""
     with get_connection() as connection:
         with connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute(
@@ -133,13 +128,12 @@ def create(
                 INSERT INTO public.team (
                     name,
                     description,
-                    id_user,
                     id_departement
                 )
-                VALUES (%s, %s, %s, %s)
+                VALUES (%s, %s, %s)
                 RETURNING *
                 """,
-                (name, description, id_user, id_departement),
+                (name, description, id_departement),
             )
 
             team = cursor.fetchone()
@@ -149,34 +143,37 @@ def create(
                     "La création de l'équipe n'a retourné aucune ligne."
                 )
 
+            for manager_id in dict.fromkeys(manager_ids):
+                cursor.execute(
+                    "INSERT INTO public.team_manager (id_team, id_user) VALUES (%s, %s)",
+                    (team["id_team"], manager_id),
+                )
+
             return team
 
 
 def create_with_members(
     *,
     name: str,
-    id_user: int,
+    manager_ids: list[int],
     id_departement: int,
     description: str | None,
     member_ids: list[int],
     effective_date: date,
-    extra_manager_ids: list[int] | None = None,
 ) -> dict[str, Any]:
-    """Create a team, its co-managers and its active member allocations atomically."""
+    """Create a team, its managers and active member allocations atomically."""
     with get_connection() as connection:
         with connection.cursor(row_factory=dict_row) as cursor:
             _validate_active_members(cursor, member_ids, effective_date)
             cursor.execute(
-                """INSERT INTO public.team (name, description, id_user, id_departement)
-                   VALUES (%s, %s, %s, %s) RETURNING *""",
-                (name, description, id_user, id_departement),
+                """INSERT INTO public.team (name, description, id_departement)
+                   VALUES (%s, %s, %s) RETURNING *""",
+                (name, description, id_departement),
             )
             team = cursor.fetchone()
             if team is None:
                 raise RuntimeError("La création de l’équipe n’a retourné aucune ligne.")
-            for manager_id in dict.fromkeys(extra_manager_ids or []):
-                if manager_id == id_user:
-                    continue
+            for manager_id in dict.fromkeys(manager_ids):
                 cursor.execute(
                     """INSERT INTO public.team_manager (id_team, id_user)
                        VALUES (%s, %s)""",
@@ -198,6 +195,7 @@ def update_with_members(
     description: str | None,
     id_departement: int,
     member_ids: list[int],
+    manager_ids: list[int],
     effective_date: date,
 ) -> dict[str, Any] | None:
     """Update a team and reconcile assignments, preserving end-exclusive history."""
@@ -252,11 +250,18 @@ def update_with_members(
                    WHERE id_team=%s RETURNING *""",
                 (name, description, id_departement, team_id),
             )
-            return cursor.fetchone()
+            team = cursor.fetchone()
+            cursor.execute("DELETE FROM public.team_manager WHERE id_team=%s", (team_id,))
+            for manager_id in dict.fromkeys(manager_ids):
+                cursor.execute(
+                    "INSERT INTO public.team_manager (id_team, id_user) VALUES (%s, %s)",
+                    (team_id, manager_id),
+                )
+            return team
 
 
-def extra_managers_by_team(team_ids: list[int]) -> dict[int, list[int]]:
-    """Return co-managers stored in team_manager, grouped by team."""
+def managers_by_team(team_ids: list[int]) -> dict[int, list[int]]:
+    """Return all managers stored in team_manager, grouped by team."""
     if not team_ids:
         return {}
     with get_connection() as connection:

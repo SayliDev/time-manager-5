@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from app.dependencies import ADMIN, get_current_user, require_management
-from app.services.users_service import create_user, get_user_by_id, get_all_users, update_user, deactivate_user, get_user_by_email
+from app.services.users_service import create_user, get_user_by_id, get_all_users, get_team_candidates, update_user, deactivate_user, get_user_by_email
 
 logger = logging.getLogger(__name__)
 
@@ -104,6 +104,21 @@ def get_all_users_endpoint():
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=str(error),
         )
+
+@router.get("/getTeamCandidates",response_model=list[UserResponse],status_code=status.HTTP_200_OK,)
+def get_team_candidates_endpoint(mode: str = "creation", team_id: int | None = None):
+    if mode not in ("creation", "update"):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="mode doit être 'creation' ou 'update'.")
+    if mode == "update" and team_id is None:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="team_id requis en mode update.")
+    try:
+        return get_team_candidates(team_id if mode == "update" else None)
+    except RuntimeError as error:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(error),
+        )
+
 
 @router.delete("/deactivateUser/{user_id}",status_code=status.HTTP_204_NO_CONTENT,)
 def deactivate_user_endpoint(

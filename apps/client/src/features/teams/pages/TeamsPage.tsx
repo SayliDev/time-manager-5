@@ -72,12 +72,7 @@ export function TeamsPage() {
     setFormOpen(true);
   };
 
-  const viewManagerIds =
-    viewTeam == null
-      ? []
-      : viewTeam.managerIds.length > 0
-        ? viewTeam.managerIds
-        : [viewTeam.managerId];
+  const viewManagerIds = viewTeam?.managerIds ?? [];
   const viewManagers = viewManagerIds
     .map((id) => findUser(id))
     .filter((user) => user !== undefined);
@@ -109,8 +104,7 @@ export function TeamsPage() {
       >
         <section className={gridClassName}>
           {teams.map((team) => {
-            const managerIds =
-              team.managerIds.length > 0 ? team.managerIds : [team.managerId];
+            const managerIds = team.managerIds;
             const canManageTeam =
               currentUser?.role === 'admin' ||
               (currentUser?.role === 'manager' && managerIds.includes(currentUser.id));
@@ -352,7 +346,9 @@ export function TeamsPage() {
         onCreate={async (input) => {
           await create.mutateAsync(input);
         }}
-        onUpdate={(teamId, input) => update.mutateAsync({ teamId, input })}
+        onUpdate={async (teamId, input) => {
+          await update.mutateAsync({ teamId, input });
+        }}
         onOpenChange={setFormOpen}
       />
       <ConfirmDialog

@@ -11,8 +11,8 @@ def load_scope(
 ):
     """Charge uniquement les données accessibles au compte à la date demandée.
 
-    Un employé accède à lui-même ; un manager à ses équipes principales ou
-    supplémentaires et à lui-même ; un admin à tous les comptes et équipes
+    Un employé accède à lui-même ; un manager aux équipes de team_manager et
+    à lui-même ; un admin à tous les comptes et équipes
     disponibles à la date demandée. include_member_teams ajoute l’équipe dont
     l’utilisateur est membre actif à son périmètre. Un filtre d’équipe non
     autorisé produit 403. Les périodes d’affectation incluent start_at et
@@ -39,9 +39,9 @@ def _load_allowed_teams(conn, user, team_id, day, *, include_member_teams=False)
     ).fetchall()
     role = user["role"]
     user_id = user["id_user"]
-    additional_team_ids = set()
+    manager_team_ids = set()
     if role == "manager" or (include_member_teams and role != "admin"):
-        additional_team_ids = {
+        manager_team_ids = {
             row["id_team"]
             for row in conn.execute(
                 "SELECT id_team FROM team_manager WHERE id_user=%s",
@@ -61,11 +61,7 @@ def _load_allowed_teams(conn, user, team_id, day, *, include_member_teams=False)
     if role == "admin":
         visible_team_ids = {team["id_team"] for team in teams}
     else:
-        visible_team_ids = set(additional_team_ids)
-        if role == "manager":
-            visible_team_ids.update(
-                team["id_team"] for team in teams if team["id_user"] == user_id
-            )
+        visible_team_ids = set(manager_team_ids)
         if include_member_teams:
             visible_team_ids.update(member_team_ids)
     allowed = [team for team in teams if team["id_team"] in visible_team_ids]

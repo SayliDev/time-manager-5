@@ -4,6 +4,7 @@ from app.repositories.users_repository import (
     create as repository_create,
     get_by_id,
     get_all,
+    get_team_candidates as repository_get_team_candidates,
     update as repository_update,
     deactivate as repository_deactivate,
     get_by_email as repository_get_by_email,
@@ -83,6 +84,13 @@ def deactivate_user(*,user_id: int,):
         return repository_deactivate(record_id=user_id)
     except Exception as e:
         raise RuntimeError(f"Erreur lors de la désactivation de l'utilisateur : {e}")
+
+def get_team_candidates(team_id: int | None = None):
+    try:
+        return repository_get_team_candidates(team_id)
+    except Exception as e:
+        raise RuntimeError(f"Erreur lors de la récupération des candidats : {e}")
+
 
 def get_user_by_email(*, email: str):
     try:

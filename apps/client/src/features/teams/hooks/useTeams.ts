@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { fetchTeams } from '@/features/teams/api/teamsApi';
+import { fetchTeams, teamQueryKeys } from '@/features/teams/api/teamsApi';
 
 export function useTeams(enabled = true) {
   return useQuery({
-    queryKey: ['teams'],
+    queryKey: teamQueryKeys.list(),
     queryFn: fetchTeams,
     enabled,
   });

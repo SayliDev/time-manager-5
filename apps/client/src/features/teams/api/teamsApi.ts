@@ -1,14 +1,14 @@
-import { request } from '@/shared/api/client';
 import type { Team } from '@/features/teams/types';
+import { request } from '@/shared/api/client';
 
 interface TeamDto {
   id_team: number;
   name: string;
   description: string | null;
-  id_manager: number;
   manager_ids?: number[];
+  id_departement: number;
+  department_name?: string | null;
   member_ids: number[];
-  department_name: string | null;
   avg_weekly_hours: number;
   attendance_rate: number;
 }
@@ -16,25 +16,41 @@ interface TeamDto {
 export interface CreateTeamInput {
   name: string;
   description: string;
-  managerId: string;
   managerIds: string[];
   memberIds: string[];
   departmentId: string;
 }
-
-export interface Department {
-  id: string;
-  name: string;
-}
-
-export const teamQueryKeys = { all: ['teams'] as const };
 
 interface DepartmentDto {
   id_departement: number;
   name: string | null;
 }
 
-export async function fetchDepartments(): Promise<Department[]> {
+export const teamQueryKeys = {
+  all: ['teams'] as const,
+  list: () => ['teams', 'list'] as const,
+};
+
+function toTeam(team: TeamDto): Team {
+  return {
+    id: String(team.id_team),
+    name: team.name,
+    description: team.description ?? '',
+    managerIds: (team.manager_ids ?? []).map(String),
+    departmentId: String(team.id_departement),
+    departmentName: team.department_name ?? '',
+    memberIds: team.member_ids.map(String),
+    avgWeeklyHours: team.avg_weekly_hours,
+    attendanceRate: team.attendance_rate,
+  };
+}
+
+export async function fetchTeams(): Promise<Team[]> {
+  const teams = await request<TeamDto[]>('/api/teams');
+  return teams.map(toTeam);
+}
+
+export async function fetchDepartments(): Promise<{ id: string; name: string }[]> {
   const departments = await request<DepartmentDto[]>('/api/departments');
   return departments.map((department) => ({
     id: String(department.id_departement),
@@ -42,60 +58,32 @@ export async function fetchDepartments(): Promise<Department[]> {
   }));
 }
 
-function toTeam(dto: TeamDto): Team {
-  return {
-    id: String(dto.id_team),
-    name: dto.name,
-    description: dto.description ?? '',
-    managerId: String(dto.id_manager),
-    managerIds: (dto.manager_ids?.length ? dto.manager_ids : [dto.id_manager]).map(
-      String,
-    ),
-    memberIds: dto.member_ids.map(String),
-    departmentName: dto.department_name ?? '',
-    avgWeeklyHours: dto.avg_weekly_hours,
-    attendanceRate: dto.attendance_rate,
-  };
-}
-
-export async function fetchTeams(): Promise<Team[]> {
-  return (await request<TeamDto[]>('/api/teams')).map(toTeam);
+function teamBody(input: CreateTeamInput) {
+  return JSON.stringify({
+    name: input.name,
+    description: input.description,
+    manager_ids: input.managerIds.map(Number),
+    member_ids: input.memberIds.map(Number),
+    department_id: Number(input.departmentId),
+  });
 }
 
 export async function createTeam(input: CreateTeamInput): Promise<Team> {
-  const dto = await request<TeamDto>('/api/teams', {
+  return toTeam(await request<TeamDto>('/api/teams', {
     method: 'POST',
+    body: teamBody(input),
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      name: input.name,
-      description: input.description || null,
-      id_manager: Number(input.managerId),
-      manager_ids: input.managerIds.map(Number),
-      id_departement: Number(input.departmentId),
-      member_ids: input.memberIds.map(Number),
-    }),
-  });
-  return toTeam(dto);
+  }));
 }
 
-export async function updateTeam(
-  teamId: string,
-  input: CreateTeamInput,
-): Promise<void> {
-  await request<void>(`/api/teams/${encodeURIComponent(teamId)}`, {
+export async function updateTeam(teamId: string, input: CreateTeamInput): Promise<Team> {
+  return toTeam(await request<TeamDto>(`/api/teams/${teamId}`, {
     method: 'PUT',
+    body: teamBody(input),
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      name: input.name,
-      description: input.description || null,
-      id_departement: Number(input.departmentId),
-      member_ids: input.memberIds.map(Number),
-    }),
-  });
+  }));
 }
 
 export async function archiveTeam(teamId: string): Promise<void> {
-  await request<void>(`/api/teams/${encodeURIComponent(teamId)}`, {
-    method: 'DELETE',
-  });
+  await request<void>(`/api/teams/${teamId}`, { method: 'DELETE' });
 }
