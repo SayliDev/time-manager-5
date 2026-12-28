@@ -5,7 +5,7 @@ import {
   toTimeEntry,
   type WorkSessionDto,
 } from '../api/dashboardApi';
-import { toIsoDate } from '../lib/week';
+import { toIso } from '@/shared/lib/dates';
 
 function toRecentEntries(sessions: WorkSessionDto[]) {
   return sessions.slice(0, 5).map(toTimeEntry);
@@ -16,8 +16,8 @@ export function useRecentEntries(userId: string | undefined) {
   const monthAgo = new Date();
   monthAgo.setDate(monthAgo.getDate() - 30);
 
-  const from = toIsoDate(monthAgo);
-  const to = toIsoDate(today);
+  const from = toIso(monthAgo);
+  const to = toIso(today);
 
   return useQuery({
     queryKey: timeQueryKeys.sessions(userId ?? '', from, to),

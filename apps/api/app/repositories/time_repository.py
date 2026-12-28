@@ -39,10 +39,7 @@ def _load_allowed_teams(conn, user, team_id):
         t
         for t in teams
         if user["role"] == "admin"
-        or (
-            user["role"] == "manager"
-            and (t["id_user"] == user["id_user"] or t["id_team"] in additional_team_ids)
-        )
+        or (user["role"] == "manager" and t["id_team"] in additional_team_ids)
     ]
     if team_id is not None and not any(t["id_team"] == team_id for t in allowed):
         raise HTTPException(403, "Équipe non autorisée.")
@@ -86,6 +83,7 @@ def _load_timekeeping_data(conn, users, since=None):
     """Load sessions, contracts and leave for the selected users.
 
     since drops older sessions and leave; contracts are always loaded.
+    leave_absence and holiday are both returned as leaves.
     """
     if not users:
         return {"sessions": [], "contracts": [], "leaves": []}
@@ -111,9 +109,17 @@ def _load_timekeeping_data(conn, users, since=None):
         "SELECT * FROM contract WHERE id_user=ANY(%s) ORDER BY start_date DESC, id_contract DESC",
         (user_ids,),
     ).fetchall()
+    # Holiday periods count as leave, so dashboard presence treats a booked
+    # holiday the same way as leave_absence.
     leaves = conn.execute(
-        "SELECT * FROM leave_absence WHERE id_user=ANY(%s)" + leave_filter,
-        leave_params,
+        "SELECT id_user, start_date, end_date FROM leave_absence"
+        " WHERE id_user=ANY(%s)"
+        + leave_filter
+        + " UNION ALL"
+        " SELECT id_user, start_date, end_date FROM holiday"
+        " WHERE id_user=ANY(%s) AND validated_by IS NOT NULL"
+        + leave_filter,
+        leave_params + leave_params,
     ).fetchall()
     return {
         "sessions": sessions,

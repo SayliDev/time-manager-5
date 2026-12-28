@@ -4,7 +4,7 @@ import {
   timeQueryKeys,
   type WorkSessionDto,
 } from '../api/dashboardApi';
-import { toIsoDate } from '../lib/week';
+import { toIso } from '@/shared/lib/dates';
 
 // La session ouverte peut avoir commencé la veille (travail de nuit) :
 // l'API la garde en cours 12 h, puis la marque missing.
@@ -18,8 +18,8 @@ function recentSessionsOptions(id: string | undefined) {
   const today = new Date();
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
-  const from = toIsoDate(yesterday);
-  const to = toIsoDate(today);
+  const from = toIso(yesterday);
+  const to = toIso(today);
 
   return queryOptions({
     queryKey: timeQueryKeys.sessions(id ?? '', from, to),
@@ -36,7 +36,7 @@ export function useTodaySession(id: string | undefined) {
 }
 
 function sumCompletedHoursToday(sessions: WorkSessionDto[]): number {
-  const today = toIsoDate(new Date());
+  const today = toIso(new Date());
   return sessions
     .filter((s) => s.date === today)
     .reduce((total, s) => total + (s.hours ?? 0), 0);

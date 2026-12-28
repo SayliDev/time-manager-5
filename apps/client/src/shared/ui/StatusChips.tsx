@@ -1,4 +1,4 @@
-import { CircleFill } from '@gravity-ui/icons';
+import { Check, CircleFill, Hourglass } from '@gravity-ui/icons';
 import { Chip } from '@heroui/react';
 import type { EntryStatus, WorkMode } from '@/features/time/types';
 import { roleLabels } from '@/features/users/lib/names';
@@ -21,6 +21,25 @@ export function PresenceChip({ status }: { status: PresenceStatus }) {
   return (
     <Chip color={color} size='sm' variant='soft'>
       <CircleFill width={6} />
+      <Chip.Label>{label}</Chip.Label>
+    </Chip>
+  );
+}
+
+const validationMap: Record<'validated' | 'pending', { label: string; color: ChipColor }> = {
+  validated: { label: 'Validé', color: 'success' },
+  pending: { label: 'En attente', color: 'accent' },
+};
+
+export function ValidationChip({ validated }: { validated: boolean }) {
+  const { label, color } = validationMap[validated ? 'validated' : 'pending'];
+  return (
+    <Chip color={color} size='sm' variant='soft'>
+      {validated ? (
+        <Check aria-hidden className='size-3' />
+      ) : (
+        <Hourglass aria-hidden className='size-3' />
+      )}
       <Chip.Label>{label}</Chip.Label>
     </Chip>
   );
