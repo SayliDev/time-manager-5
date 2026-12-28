@@ -10,6 +10,7 @@ from app.repositories.holiday_repository import (
 )
 from app.repositories.home_office_repository import (
     active_contract,
+    delete_by_id,
     get_by_id,
     insert_period,
     mark_validated,
@@ -72,7 +73,9 @@ def book(user_id: int, day: date) -> dict:
         start, end = week_bounds(day)
         home_rows = periods_between(conn, user_id, start, end)
         holiday_rows = holiday_periods_between(conn, user_id, day, day)
-        reason = booking_rejection(day, "home", contract, home_rows, holiday_rows)
+        reason = booking_rejection(
+            day, "home", contract, home_rows, holiday_rows, _today()
+        )
         if reason:
             raise HTTPException(422, reason)
         if day not in dates_covered(home_rows, day, day):
@@ -82,6 +85,8 @@ def book(user_id: int, day: date) -> dict:
 
 def cancel(user_id: int, day: date) -> None:
     """Retire un jour de télétravail."""
+    if day < _today():
+        raise HTTPException(422, "Les dates passées ne peuvent pas être modifiées.")
     with get_connection() as conn:
         conn.execute(
             "SELECT id_user FROM users WHERE id_user=%s FOR UPDATE",
@@ -97,6 +102,18 @@ def list_requests(manager: dict, year: int) -> list[dict]:
     with get_connection() as conn:
         rows = requests_between(conn, user_ids, start, end)
     return [_as_request(row) for row in rows]
+
+
+def reject(manager: dict, record_id: int) -> None:
+    """Refuse (supprime) un jour de télétravail en attente."""
+    with get_connection() as conn:
+        row = get_by_id(conn, record_id)
+        if row is None:
+            raise HTTPException(404, "Jour de télétravail introuvable.")
+        assert_can_validate(manager, row["id_user"], row["start_date"])
+        if row["validated_by"] is not None:
+            raise HTTPException(409, "Impossible de refuser une demande déjà validée.")
+        delete_by_id(conn, record_id)
 
 
 def validate(manager: dict, record_id: int) -> dict:

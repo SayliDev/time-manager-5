@@ -32,22 +32,24 @@ def periods_between(conn, user_id: int, start: date, end: date):
     ).fetchall()
 
 
-def insert_period(conn, user_id: int, start: date, end: date):
-    """Insère un jour de télétravail, en attente de validation."""
+def insert_period(conn, user_id: int, start: date, end: date,
+                   validated_by=None, validate_date=None):
+    """Insère un jour de télétravail, validé si les colonnes sont fournies."""
     conn.execute(
         """
-        INSERT INTO leave_home_office (id_user, start_date, end_date)
-        VALUES (%s, %s, %s)
+        INSERT INTO leave_home_office (id_user, start_date, end_date,
+                                       validated_by, validate_date)
+        VALUES (%s, %s, %s, %s, %s)
         """,
-        (user_id, start, end),
+        (user_id, start, end, validated_by, validate_date),
     )
 
 
 def remove_day(conn, user_id: int, day: date):
-    """Retire un jour. Une période plus large redevient un jour en attente par jour."""
+    """Retire un jour. Les jours restants conservent leur validation."""
     rows = conn.execute(
         """
-        SELECT id_leave AS id, start_date, end_date
+        SELECT id_leave AS id, start_date, end_date, validated_by, validate_date
         FROM leave_home_office
         WHERE id_user = %s AND start_date <= %s AND end_date >= %s
         FOR UPDATE
@@ -62,7 +64,8 @@ def remove_day(conn, user_id: int, day: date):
         cursor = row["start_date"]
         while cursor <= row["end_date"]:
             if cursor != day:
-                insert_period(conn, user_id, cursor, cursor)
+                insert_period(conn, user_id, cursor, cursor,
+                              row["validated_by"], row["validate_date"])
             cursor += timedelta(days=1)
 
 
@@ -97,6 +100,11 @@ def get_by_id(conn, record_id: int):
         """,
         (record_id,),
     ).fetchone()
+
+
+def delete_by_id(conn, record_id: int):
+    """Supprime un jour de télétravail par son identifiant."""
+    conn.execute("DELETE FROM leave_home_office WHERE id_leave = %s", (record_id,))
 
 
 def mark_validated(conn, record_id: int, manager_id: int, validated_at):

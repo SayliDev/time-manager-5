@@ -9,7 +9,7 @@ from app.db.schemas.home_office_schema import (
     HomeOfficeRequest,
 )
 from app.dependencies import get_current_user, require_management
-from app.services.home_office_service import book, cancel, list_days, list_requests, validate
+from app.services.home_office_service import book, cancel, list_days, list_requests, reject, validate
 
 router = APIRouter(prefix="/api/me", tags=["Home office"])
 manager_router = APIRouter(prefix="/api", tags=["Home office"])
@@ -59,3 +59,16 @@ def validate_home_office(
 ):
     """Valide un jour de télétravail pour un membre de l'équipe."""
     return validate(user, id_leave)
+
+
+@manager_router.delete(
+    "/home-office/{id_leave}/reject",
+    status_code=204,
+)
+def reject_home_office(
+    id_leave: int,
+    user: dict = Depends(require_management),
+):
+    """Refuse un jour de télétravail en attente."""
+    reject(user, id_leave)
+    return Response(status_code=204)

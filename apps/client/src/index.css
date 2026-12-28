@@ -60,6 +60,25 @@ body,
   min-height: 100svh;
 }
 
+.tm-request-list {
+  scrollbar-color: color-mix(in oklch, var(--muted) 70%, transparent) transparent;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+
+.tm-request-list::-webkit-scrollbar {
+  width: 8px;
+}
+
+.tm-request-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tm-request-list::-webkit-scrollbar-thumb {
+  background: color-mix(in oklch, var(--muted) 65%, transparent);
+  border-radius: 999px;
+}
+
 body {
   font-family: var(--font-sans);
   font-feature-settings: 'cv11', 'ss01';

@@ -31,6 +31,14 @@ def test_removing_a_day_splits_the_period():
     assert remaining_ranges(date(2026, 11, 16), date(2026, 11, 16), date(2026, 11, 16)) == []
 
 
+def test_booking_rejects_past_dates():
+    today = date(2026, 12, 24)
+    assert "passées" in booking_rejection(
+        date(2026, 12, 23), "home", CONTRACT, [], [], today
+    )
+    assert booking_rejection(today, "holiday", CONTRACT, [], [], today) is None
+
+
 def test_home_office_rejects_weekends_and_missing_entitlement():
     monday = date(2026, 11, 16)
     assert "week-ends" in booking_rejection(date(2026, 11, 15), "home", CONTRACT, [], [])

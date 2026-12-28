@@ -5,6 +5,8 @@ Weekdays only count. A week starts on Monday. Holiday quota is per calendar year
 
 from datetime import date, timedelta
 
+DEFAULT_HOLIDAY_BY_YEAR = 35
+
 
 def days_label(count: int) -> str:
     """Libellé français singulier ou pluriel."""
@@ -93,12 +95,14 @@ def remaining_ranges(start: date, end: date, day: date) -> list[tuple[date, date
     return ranges
 
 
-def booking_rejection(day, kind, contract, home_rows, holiday_rows) -> str | None:
+def booking_rejection(day, kind, contract, home_rows, holiday_rows, today=None) -> str | None:
     """Motif de refus d'un jour, ou None s'il peut être enregistré.
 
     Un jour déjà posé sur le même calendrier est accepté sans doublon.
     kind vaut "home" ou "holiday".
     """
+    if today is not None and day < today:
+        return "Les dates passées ne peuvent pas être posées."
     if day.weekday() >= 5:
         return "Les week-ends ne peuvent pas être posés."
     if not contract:
@@ -124,11 +128,7 @@ def booking_rejection(day, kind, contract, home_rows, holiday_rows) -> str | Non
         return "Ce jour est déjà en télétravail."
     if day in _weekdays(holiday_rows, *year_bounds(day)):
         return None
-    quota = int(
-        contract["holiday_by_year"]
-        if contract.get("holiday_by_year") is not None
-        else 35
-    )
+    quota = int(contract.get("holiday_by_year") or DEFAULT_HOLIDAY_BY_YEAR)
     if quota <= 0:
         return "Votre contrat ne prévoit pas de congés."
     used = _weekdays(holiday_rows, *year_bounds(day))

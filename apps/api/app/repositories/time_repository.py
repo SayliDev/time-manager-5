@@ -39,10 +39,7 @@ def _load_allowed_teams(conn, user, team_id):
         t
         for t in teams
         if user["role"] == "admin"
-        or (
-            user["role"] == "manager"
-            and (t["id_user"] == user["id_user"] or t["id_team"] in additional_team_ids)
-        )
+        or (user["role"] == "manager" and t["id_team"] in additional_team_ids)
     ]
     if team_id is not None and not any(t["id_team"] == team_id for t in allowed):
         raise HTTPException(403, "Équipe non autorisée.")
@@ -120,7 +117,7 @@ def _load_timekeeping_data(conn, users, since=None):
         + leave_filter
         + " UNION ALL"
         " SELECT id_user, start_date, end_date FROM holiday"
-        " WHERE id_user=ANY(%s)"
+        " WHERE id_user=ANY(%s) AND validated_by IS NOT NULL"
         + leave_filter,
         leave_params + leave_params,
     ).fetchall()

@@ -37,7 +37,8 @@ SELECT
     validate_date
 FROM public.leave_home_office
 CROSS JOIN LATERAL generate_series(start_date, end_date, INTERVAL '1 day') AS d
-WHERE start_date <> end_date;
+WHERE start_date <> end_date
+  AND EXTRACT(ISODOW FROM d) < 6;
 
 DELETE FROM public.leave_home_office
 WHERE start_date <> end_date;

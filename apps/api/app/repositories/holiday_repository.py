@@ -34,26 +34,27 @@ def periods_between(conn, user_id: int, start: date, end: date):
     ).fetchall()
 
 
-def insert_period(conn, user_id: int, start: date, end: date):
-    """Insère une période de congés, en attente de validation."""
+def insert_period(conn, user_id: int, start: date, end: date,
+                   validated_by=None, validate_date=None):
+    """Insère une période de congés, validée si les colonnes sont fournies."""
     conn.execute(
         """
-        INSERT INTO holiday (id_user, start_date, end_date)
-        VALUES (%s, %s, %s)
+        INSERT INTO holiday (id_user, start_date, end_date, validated_by, validate_date)
+        VALUES (%s, %s, %s, %s, %s)
         """,
-        (user_id, start, end),
+        (user_id, start, end, validated_by, validate_date),
     )
 
 
 def add_day(conn, user_id: int, day: date):
-    """Ajoute un jour et le fusionne aux périodes collées.
+    """Ajoute un jour et le fusionne aux périodes non validées adjacentes.
 
-    La période résultante repart en attente : sa composition a changé.
+    Les périodes déjà validées ne sont pas touchées.
     Un jour déjà couvert ne modifie pas la validation existante.
     """
     rows = conn.execute(
         """
-        SELECT id_holiday, start_date, end_date
+        SELECT id_holiday, start_date, end_date, validated_by
         FROM holiday
         WHERE id_user = %s AND end_date >= %s AND start_date <= %s
         FOR UPDATE
@@ -62,17 +63,18 @@ def add_day(conn, user_id: int, day: date):
     ).fetchall()
     if any(row["start_date"] <= day <= row["end_date"] for row in rows):
         return
-    start, end = merged_span(day, rows)
-    for row in rows:
+    mergeable = [r for r in rows if r["validated_by"] is None]
+    start, end = merged_span(day, mergeable)
+    for row in mergeable:
         conn.execute("DELETE FROM holiday WHERE id_holiday = %s", (row["id_holiday"],))
     insert_period(conn, user_id, start, end)
 
 
 def remove_day(conn, user_id: int, day: date):
-    """Retire un jour. Les morceaux restants redeviennent en attente."""
+    """Retire un jour. Les morceaux restants conservent leur validation."""
     rows = conn.execute(
         """
-        SELECT id_holiday AS id, start_date, end_date
+        SELECT id_holiday AS id, start_date, end_date, validated_by, validate_date
         FROM holiday
         WHERE id_user = %s AND start_date <= %s AND end_date >= %s
         FOR UPDATE
@@ -82,7 +84,8 @@ def remove_day(conn, user_id: int, day: date):
     for row in rows:
         conn.execute("DELETE FROM holiday WHERE id_holiday = %s", (row["id"],))
         for start, end in remaining_ranges(row["start_date"], row["end_date"], day):
-            insert_period(conn, user_id, start, end)
+            insert_period(conn, user_id, start, end,
+                          row["validated_by"], row["validate_date"])
 
 
 def requests_between(conn, user_ids: list[int], start: date, end: date):
@@ -116,6 +119,11 @@ def get_by_id(conn, record_id: int):
         """,
         (record_id,),
     ).fetchone()
+
+
+def delete_by_id(conn, record_id: int):
+    """Supprime une période de congés par son identifiant."""
+    conn.execute("DELETE FROM holiday WHERE id_holiday = %s", (record_id,))
 
 
 def mark_validated(conn, record_id: int, manager_id: int, validated_at):

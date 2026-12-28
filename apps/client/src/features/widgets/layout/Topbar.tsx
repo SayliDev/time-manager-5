@@ -28,11 +28,7 @@ import {
   useValidationRequests,
   validationRows,
 } from '@/features/absence/hooks/useValidations';
-import {
-  nextWeekStart,
-  weekdayCount,
-  weekStart,
-} from '@/features/absence/lib/dates';
+import { nextWeekStart, weekdayCount, weekStart } from '@/shared/lib/dates';
 import type { AbsenceOverview } from '@/features/absence/types';
 import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
 import { SearchModal } from '@/features/search/components/SearchDialog';
@@ -47,17 +43,17 @@ function homeOfficeToChoose(
   week: string,
 ): number {
   if (
-    !overview?.has_contract ||
-    overview.home_office !== 'Y' ||
-    overview.day_week <= 0
+    !overview?.hasContract ||
+    !overview.homeOfficeEnabled ||
+    overview.dayWeek <= 0
   ) {
     return 0;
   }
   const selected = weekdayCount(
-    overview.home_office_days.map((day) => day.date),
+    overview.homeOfficeDays.map((day) => day.date),
     (iso) => weekStart(iso) === week,
   );
-  return Math.max(0, overview.day_week - selected);
+  return Math.max(0, overview.dayWeek - selected);
 }
 
 interface TopbarProps {
@@ -75,8 +71,8 @@ export function Topbar({ onOpenMenu }: TopbarProps) {
   const validationQueries = useValidationRequests([year, year + 1], manager);
   const pendingRequests = validationRows(validationQueries);
   const pendingCount =
-    pendingRequests.homeOffice.filter((row) => row.validated_by == null).length +
-    pendingRequests.holidays.filter((row) => row.validated_by == null).length;
+    pendingRequests.homeOffice.filter((row) => row.validatedBy == null).length +
+    pendingRequests.holidays.filter((row) => row.validatedBy == null).length;
   const nextWeek = nextWeekStart();
   const nextWeekYear = Number(nextWeek.slice(0, 4));
   const nextWeekAbsences = useQuery({

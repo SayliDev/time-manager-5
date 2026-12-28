@@ -1,17 +1,14 @@
-import { useState } from 'react';
+import { House, Sun, Umbrella } from '@gravity-ui/icons';
+import { useCallback, useRef, useState } from 'react';
 import { sileo } from 'sileo';
 import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
 import { QuotaCalendar } from '@/features/absence/components/QuotaCalendar';
 import { ValidationQueue } from '@/features/absence/components/ValidationQueue';
-import { useAbsences, useToggleAbsence } from '@/features/absence/hooks/useAbsences';
-import {
-  formatWeek,
-  isWeekend,
-  toIso,
-  weekdayCount,
-  weekStart,
-  weeksOverlappingMonth,
-} from '@/features/absence/lib/dates';
+import { useAbsences } from '@/features/absence/hooks/useAbsences';
+import { useToggleAbsence } from '@/features/absence/hooks/useAbsenceMutations';
+import { formatWeek, weeksOverlappingMonth } from '@/features/absence/lib/dates';
+import { isWeekend, toIso, weekdayCount, weekStart } from '@/shared/lib/dates';
+import { formatDay } from '@/shared/lib/format';
 import type { AbsenceDay } from '@/features/absence/types';
 import { isManagerRole } from '@/features/users/lib/names';
 import { ApiError } from '@/shared/api/client';
@@ -33,6 +30,21 @@ function focusWeek(month: Date): string {
 
 function failure(error: unknown): string {
   return error instanceof ApiError ? error.detail : 'Une erreur est survenue.';
+}
+
+function noticeFor(
+  query: { isError: boolean; error: unknown },
+  data: { hasContract: boolean } | undefined,
+  canBook: boolean,
+  noContractMsg: string,
+  noQuotaMsg: string,
+  defaultMsg: string,
+): string | undefined {
+  if (query.isError) return failure(query.error);
+  if (!data) return undefined;
+  if (!data.hasContract) return noContractMsg;
+  if (!canBook) return noQuotaMsg;
+  return defaultMsg;
 }
 
 function partition(days: AbsenceDay[] | undefined) {
@@ -60,10 +72,10 @@ export function AbsencePage() {
 
   const home = homeQuery.data;
   const holiday = holidayQuery.data;
-  const homeStatus = partition(home?.home_office_days);
-  const homeHolidayStatus = partition(home?.holiday_days);
-  const holidayStatus = partition(holiday?.holiday_days);
-  const holidayHomeStatus = partition(holiday?.home_office_days);
+  const homeStatus = partition(home?.homeOfficeDays);
+  const homeHolidayStatus = partition(home?.holidayDays);
+  const holidayStatus = partition(holiday?.holidayDays);
+  const holidayHomeStatus = partition(holiday?.homeOfficeDays);
   const homeDays = homeStatus.all;
   const holidayDays = holidayStatus.all;
   const homeBlocked = homeHolidayStatus.all;
@@ -75,12 +87,12 @@ export function AbsencePage() {
     ...new Set([homeMonth.getFullYear(), holidayMonth.getFullYear()]),
   ];
 
-  const homeQuota = home?.day_week ?? 0;
+  const homeQuota = home?.dayWeek ?? 0;
   const canBookHome = Boolean(
-    home?.has_contract && home.home_office === 'Y' && homeQuota > 0,
+    home?.hasContract && home.homeOfficeEnabled && homeQuota > 0,
   );
-  const holidayQuota = holiday?.holiday_by_year ?? 0;
-  const canBookHoliday = Boolean(holiday?.has_contract && holidayQuota > 0);
+  const holidayQuota = holiday?.holidayByYear ?? 0;
+  const canBookHoliday = Boolean(holiday?.hasContract && holidayQuota > 0);
   const holidayYear = holidayMonth.getFullYear();
   const holidayUsed = weekdayCount(holidayDays, (iso) =>
     iso.startsWith(`${holidayYear}-`),
@@ -92,29 +104,86 @@ export function AbsencePage() {
     (iso) => weekStart(iso) === homeFocus,
   );
 
-  const homeNotice = homeQuery.isError
-    ? failure(homeQuery.error)
-    : !home
-    ? undefined
-    : !home.has_contract
-      ? 'Aucun contrat actif : le télétravail ne peut pas être posé.'
-      : !canBookHome
-        ? 'Votre contrat ne prévoit pas de télétravail.'
-        : 'Les week-ends ne comptent pas. Un jour déjà en congé reste indisponible.';
+  const homeNotice = noticeFor(
+    homeQuery, home, canBookHome,
+    'Aucun contrat actif : le télétravail ne peut pas être posé.',
+    'Votre contrat ne prévoit pas de télétravail.',
+    'Les week-ends ne comptent pas. Un jour déjà en congé reste indisponible.',
+  );
 
-  const holidayNotice = holidayQuery.isError
-    ? failure(holidayQuery.error)
-    : !holiday
-    ? undefined
-    : !holiday.has_contract
-      ? 'Aucun contrat actif : les congés ne peuvent pas être posés.'
-      : !canBookHoliday
-        ? 'Votre contrat ne prévoit pas de congés.'
-        : 'Les week-ends ne comptent pas dans le solde annuel.';
+  const holidayNotice = noticeFor(
+    holidayQuery, holiday, canBookHoliday,
+    'Aucun contrat actif : les congés ne peuvent pas être posés.',
+    'Votre contrat ne prévoit pas de congés.',
+    'Les week-ends ne comptent pas dans le solde annuel.',
+  );
+
+  const today = toIso(new Date());
+
+  const pendingRemovals = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const [removedDays, setRemovedDays] = useState<Set<string>>(new Set());
+
+  const scheduleRemoval = useCallback(
+    (kind: 'home' | 'holiday', iso: string, label: string) => {
+      setRemovedDays((prev) => new Set(prev).add(iso));
+      let toastId: string;
+      const timer = setTimeout(() => {
+        pendingRemovals.current.delete(iso);
+        sileo.dismiss(toastId);
+        (kind === 'home' ? homeToggle : holidayToggle).mutate(
+          { date: iso, booked: true },
+          {
+            onError: (error) =>
+              sileo.error({ title: `${label} non retiré`, description: failure(error) }),
+          },
+        );
+        setRemovedDays((prev) => {
+          const next = new Set(prev);
+          next.delete(iso);
+          return next;
+        });
+      }, 6000);
+      pendingRemovals.current.set(iso, timer);
+      toastId = sileo.info({
+        title: `${label} retiré`,
+        description: formatDay(iso),
+        duration: 6000,
+        button: {
+          title: 'Annuler',
+          onClick: () => {
+            clearTimeout(pendingRemovals.current.get(iso));
+            pendingRemovals.current.delete(iso);
+            setRemovedDays((prev) => {
+              const next = new Set(prev);
+              next.delete(iso);
+              return next;
+            });
+            sileo.dismiss(toastId);
+          },
+        },
+      });
+    },
+    [homeToggle, holidayToggle],
+  );
+
+  const filterRemoved = (set: Set<string>) => {
+    if (removedDays.size === 0) return set;
+    const filtered = new Set(set);
+    for (const iso of removedDays) filtered.delete(iso);
+    return filtered;
+  };
 
   const toggleHome = (iso: string) => {
+    if (removedDays.has(iso)) return;
     const booked = homeDays.has(iso);
-    if (!booked && isWeekend(iso)) return;
+    if (iso < today) {
+      sileo.info({ title: 'Date passée', description: 'Une date passée ne peut pas être sélectionnée.' });
+      return;
+    }
+    if (!booked && isWeekend(iso)) {
+      sileo.info({ title: 'Week-end', description: 'Le télétravail n\u2019est pas disponible le week-end.' });
+      return;
+    }
     if (!booked && homeBlocked.has(iso)) {
       sileo.error({
         title: 'Jour indisponible',
@@ -140,6 +209,10 @@ export function AbsencePage() {
       });
       return;
     }
+    if (booked) {
+      scheduleRemoval('home', iso, 'Télétravail');
+      return;
+    }
     homeToggle.mutate(
       { date: iso, booked },
       {
@@ -153,8 +226,16 @@ export function AbsencePage() {
   };
 
   const toggleHoliday = (iso: string) => {
+    if (removedDays.has(iso)) return;
     const booked = holidayDays.has(iso);
-    if (!booked && isWeekend(iso)) return;
+    if (iso < today) {
+      sileo.info({ title: 'Date passée', description: 'Une date passée ne peut pas être sélectionnée.' });
+      return;
+    }
+    if (!booked && isWeekend(iso)) {
+      sileo.info({ title: 'Week-end', description: 'Les congés ne sont pas disponibles le week-end.' });
+      return;
+    }
     if (!booked && holidayBlocked.has(iso)) {
       sileo.error({
         title: 'Jour indisponible',
@@ -181,6 +262,10 @@ export function AbsencePage() {
       });
       return;
     }
+    if (booked) {
+      scheduleRemoval('holiday', iso, 'Congé');
+      return;
+    }
     holidayToggle.mutate(
       { date: iso, booked },
       {
@@ -197,7 +282,7 @@ export function AbsencePage() {
     <>
       <PageHeader
         description='Posez votre télétravail dans la limite hebdomadaire du contrat, et vos congés dans la limite annuelle.'
-        title='Absences'
+        title='Absences programmées'
       />
       <div className='grid grid-cols-1 gap-4 xl:grid-cols-2 3xl:gap-5'>
         <QuotaCalendar
@@ -206,20 +291,21 @@ export function AbsencePage() {
           isLoading={homeQuery.isPending}
           month={homeMonth}
           centeredNotice={
-            home && !homeQuery.isError && home.has_contract && !canBookHome
+            home && !homeQuery.isError && home.hasContract && !canBookHome
               ? 'Votre contrat ne prévoit pas de télétravail.'
               : undefined
           }
           notice={
-            home && !homeQuery.isError && home.has_contract && !canBookHome
+            home && !homeQuery.isError && home.hasContract && !canBookHome
               ? undefined
               : homeNotice
           }
           pendingDate={homeToggle.isPending ? homeToggle.variables?.date ?? null : null}
           quota={homeQuota}
-          pending={homeStatus.pending}
-          validated={homeStatus.validated}
-          title='Télétravail'
+          pending={filterRemoved(homeStatus.pending)}
+          validated={filterRemoved(homeStatus.validated)}
+          icon={<House aria-hidden className='size-4 shrink-0' />}
+          title='Mes télétravails'
           unit={homeFocus === todayWeek ? 'Cette semaine' : formatWeek(homeFocus)}
           used={homeWeekUsed}
           weeks={weeksOverlappingMonth(homeMonth).map((start) => ({
@@ -242,9 +328,15 @@ export function AbsencePage() {
             holidayToggle.isPending ? holidayToggle.variables?.date ?? null : null
           }
           quota={holidayQuota}
-          pending={holidayStatus.pending}
-          validated={holidayStatus.validated}
-          title='Congés'
+          pending={filterRemoved(holidayStatus.pending)}
+          validated={filterRemoved(holidayStatus.validated)}
+          icon={
+            <span aria-hidden className='inline-flex shrink-0 items-center gap-0.5'>
+              <Umbrella className='size-4' />
+              <Sun className='size-3.5' />
+            </span>
+          }
+          title='Mes congés'
           unit={`Solde ${holidayYear}`}
           used={holidayUsed}
           blocked={holidayBlocked}
@@ -253,19 +345,21 @@ export function AbsencePage() {
         />
       </div>
       {canValidate ? (
-        <div className='mt-6 flex flex-col gap-4'>
+        <section aria-labelledby='validation-heading' className='mt-6 flex flex-col gap-4'>
           <div>
-            <h2 className='text-lg font-semibold text-foreground'>
+            <h2 className='text-lg font-semibold text-foreground' id='validation-heading'>
               Validation des demandes
             </h2>
             <p className='mt-1 text-sm text-muted'>
-              Le bleu est en attente, le vert est validé. Le télétravail se
-              valide jour par jour, les congés par période continue.
+              Les demandes en attente apparaissent à gauche, les demandes
+              validées à droite. Le télétravail se valide jour par jour, les
+              congés par période continue.
             </p>
           </div>
           <ValidationQueue years={validationYears} />
-        </div>
+        </section>
       ) : null}
+
     </>
   );
 }

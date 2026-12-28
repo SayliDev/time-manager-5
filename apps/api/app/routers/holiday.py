@@ -9,7 +9,7 @@ from app.db.schemas.holiday_schema import (
     HolidayRequest,
 )
 from app.dependencies import get_current_user, require_management
-from app.services.holiday_service import book, cancel, list_days, list_requests, validate
+from app.services.holiday_service import book, cancel, list_days, list_requests, reject, validate
 
 router = APIRouter(prefix="/api/me", tags=["Holidays"])
 manager_router = APIRouter(prefix="/api", tags=["Holidays"])
@@ -59,3 +59,16 @@ def validate_holiday(
 ):
     """Valide une période continue de congés pour un membre de l'équipe."""
     return validate(user, id_holiday)
+
+
+@manager_router.delete(
+    "/holidays/{id_holiday}/reject",
+    status_code=204,
+)
+def reject_holiday(
+    id_holiday: int,
+    user: dict = Depends(require_management),
+):
+    """Refuse une période de congés en attente."""
+    reject(user, id_holiday)
+    return Response(status_code=204)
