@@ -1,4 +1,5 @@
 from psycopg.errors import UniqueViolation
+import logging
 import traceback
 from app.repositories.users_repository import (
     create as repository_create,
@@ -10,7 +11,16 @@ from app.repositories.users_repository import (
     get_password_hash_by_id as repository_get_password_hash_by_id,
     get_by_oid as repository_get_by_oid
 )
+from app.services.email_service import build_reset_url, send_account_created_email
+from app.services.password_reset_service import create_reset_token
+from core.password_generator import generate_temporary_password
 from core.passwords import hash_password
+
+logger = logging.getLogger(__name__)
+
+
+class EmailAlreadyUsedError(ValueError):
+    """Un compte existe deja avec cet email (sous-classe de ValueError)."""
 
 def create_user(
     *,
@@ -34,9 +44,51 @@ def create_user(
         )
 
     except UniqueViolation:
-        raise ValueError(
+        raise EmailAlreadyUsedError(
             "Un utilisateur avec cet email existe déjà."
         )
+
+def create_employee(
+    *,
+    first_name: str,
+    last_name: str,
+    email: str,
+    role: str = "employe",
+    phone: str | None = None,
+) -> tuple[dict, bool]:
+    """Cree un compte sans mot de passe choisi par le manager.
+
+    Un mot de passe aleatoire est hache puis oublie : l'employe choisit le sien
+    avec le lien envoye par mail. Retourne (utilisateur, mail_envoye).
+    """
+    user = create_user(
+        first_name=first_name,
+        last_name=last_name,
+        email=email,
+        password=generate_temporary_password(),
+        role=role,
+        phone=phone,
+    )
+    try:
+        token = create_reset_token(user_id=user["id_user"])
+        reset_url = build_reset_url(token)
+        email_sent = send_account_created_email(
+            to_email=user["email"],
+            first_name=user["first_name"],
+            reset_url=reset_url,
+        )
+    except Exception as error:
+        # Le compte existe deja : on ne renvoie pas 500 (le manager ne pourrait
+        # pas reessayer, l'email serait en doublon). On ne journalise jamais la
+        # trace complete : elle pourrait contenir le jeton ou le lien.
+        logger.error(
+            "Lien d'activation non envoye (user_id=%s, %s)",
+            user["id_user"],
+            type(error).__name__,
+        )
+        email_sent = False
+    return user, email_sent
+
 
 def get_user_by_id(*,user_id: int,):
     try:
