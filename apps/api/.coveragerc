@@ -1,0 +1,13 @@
+[run]
+source = .
+omit =
+    tests/*
+    */__init__.py
+    .venv/*
+    venv/*
+
+[report]
+# Seuil unique : applique en CI et en local (pytest --cov), lu par le resume CI.
+fail_under = 70
+show_missing = true
+skip_empty = true
