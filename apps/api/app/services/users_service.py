@@ -18,6 +18,10 @@ from core.passwords import hash_password
 
 logger = logging.getLogger(__name__)
 
+
+class EmailAlreadyUsedError(ValueError):
+    """Un compte existe deja avec cet email (sous-classe de ValueError)."""
+
 def create_user(
     *,
     oid: str | None = None,
@@ -40,7 +44,7 @@ def create_user(
         )
 
     except UniqueViolation:
-        raise ValueError(
+        raise EmailAlreadyUsedError(
             "Un utilisateur avec cet email existe déjà."
         )
 
@@ -65,16 +69,23 @@ def create_employee(
         role=role,
         phone=phone,
     )
-    token = create_reset_token(user_id=user["id_user"])
     try:
+        token = create_reset_token(user_id=user["id_user"])
+        reset_url = build_reset_url(token)
         email_sent = send_account_created_email(
             to_email=user["email"],
             first_name=user["first_name"],
-            reset_url=build_reset_url(token),
+            reset_url=reset_url,
         )
-    except RuntimeError:
-        # FRONTEND_URL / CLIENT_PORT absents. On ne journalise jamais le jeton.
-        logger.exception("Lien d'activation impossible a construire")
+    except Exception as error:
+        # Le compte existe deja : on ne renvoie pas 500 (le manager ne pourrait
+        # pas reessayer, l'email serait en doublon). On ne journalise jamais la
+        # trace complete : elle pourrait contenir le jeton ou le lien.
+        logger.error(
+            "Lien d'activation non envoye (user_id=%s, %s)",
+            user["id_user"],
+            type(error).__name__,
+        )
         email_sent = False
     return user, email_sent
 

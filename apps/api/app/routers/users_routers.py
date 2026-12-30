@@ -5,9 +5,9 @@ from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr
 from app.dependencies import ADMIN, get_current_user, require_management
-from app.services.users_service import create_employee, get_user_by_id, get_all_users, update_user, deactivate_user, get_user_by_email
+from app.services.users_service import EmailAlreadyUsedError, create_employee, get_user_by_id, get_all_users, update_user, deactivate_user, get_user_by_email
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +25,7 @@ class EmployeeCreate(BaseModel):
 
     first_name: str
     last_name: str
-    email: str
+    email: EmailStr
     role: str = "employe"
     phone: str | None = None
 
@@ -96,7 +96,7 @@ def create_user_endpoint(
 
         return {**user, "email_sent": email_sent}
 
-    except ValueError as error:
+    except EmailAlreadyUsedError as error:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(error),
