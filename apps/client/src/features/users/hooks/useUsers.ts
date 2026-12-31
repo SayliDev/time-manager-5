@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   fetchUser,
   fetchUsers,
+  fetchTeamCandidates,
   usersQueryKeys,
 } from '@/features/users/api/usersApi';
 import type { User } from '@/features/users/types';
@@ -14,6 +15,17 @@ export function useUsers() {
     queryKey: usersQueryKeys.list(),
     queryFn: fetchUsers,
     select: selectActiveUsers,
+  });
+}
+
+const selectTeamMemberCandidates = (users: User[]) =>
+  users.filter((user) => user.role === 'employee' && user.deactivatedAt === null);
+
+export function useTeamCandidates(mode: 'creation' | 'update', teamId?: string) {
+  return useQuery({
+    queryKey: [...usersQueryKeys.all, 'team-candidates', mode, teamId],
+    queryFn: () => fetchTeamCandidates(mode, teamId),
+    select: selectTeamMemberCandidates,
   });
 }
 

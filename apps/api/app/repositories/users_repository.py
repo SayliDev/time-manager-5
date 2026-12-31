@@ -23,6 +23,7 @@ PUBLIC_COLUMNS = sql.SQL(
 
 TABLE = sql.Identifier("users")
 
+
 MODIFIABLE_FIELDS = frozenset({
     "first_name",
     "last_name",
@@ -233,6 +234,54 @@ def get_password_hash_by_id(record_id: int) -> str | None:
             cursor.execute(query, (record_id,))
             result = cursor.fetchone()
             return result["password_hash"] if result else None
+
+def get_team_candidates(team_id: int | None = None) -> list[dict[str, Any]]:
+    """Active employees eligible as team members.
+
+    Managers and administrators are excluded: they can manage a team,
+    but they are not listed as employees.
+    Without *team_id*: unassigned employees only (creation).
+    With *team_id*: unassigned employees + employees currently in that team (update).
+    """
+    from datetime import date
+    today = date.today()
+    if team_id is None:
+        extra = sql.SQL("")
+        params: tuple = (today, today)
+    else:
+        extra = sql.SQL(
+            """
+            OR EXISTS (
+                SELECT 1 FROM team_allocation ta2
+                WHERE ta2.id_user = u.id_user
+                  AND ta2.id_team = %s
+                  AND ta2.start_at <= %s
+                  AND (ta2.end_at IS NULL OR ta2.end_at > %s)
+            )"""
+        )
+        params = (today, today, team_id, today, today)
+    query = sql.SQL(
+        """
+        SELECT {cols} FROM {tbl} u
+        WHERE u.desactive_at IS NULL
+          AND u.role = 'employe'
+          AND (
+              NOT EXISTS (
+                  SELECT 1 FROM team_allocation ta
+                  WHERE ta.id_user = u.id_user
+                    AND ta.start_at <= %s
+                    AND (ta.end_at IS NULL OR ta.end_at > %s)
+              )
+              {extra}
+          )
+        ORDER BY u.id_user
+        """
+    ).format(cols=PUBLIC_COLUMNS, tbl=TABLE, extra=extra)
+    with get_connection() as connection:
+        with connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(query, params)
+            return cursor.fetchall()
+
 
 def get_by_oid(oid: str) -> dict[str, Any] | None:
     query = sql.SQL(

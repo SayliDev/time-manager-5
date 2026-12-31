@@ -106,7 +106,7 @@ export async function resetPassword(
 }
 
 export async function getMe(): Promise<User> {
-  return toUser(await request<UserDto>('/me'));
+  return toUser(await request<UserDto>('/api/auth/me'));
 }
 
 export const authQueryKeys = {

@@ -100,31 +100,33 @@ BEGIN
     INSERT INTO public.team (
         name,
         description,
-        id_user,
         id_departement
     )
     VALUES (
         'Développement - DEMO',
         'Équipe fictive de développement logiciel',
-        v_user_ids[2],
         v_it_department_id
     )
     RETURNING id_team INTO v_dev_team_id;
+
+    INSERT INTO public.team_manager (id_team, id_user)
+    VALUES (v_dev_team_id, v_user_ids[2]);
 
     -- Karim dirige le support.
     INSERT INTO public.team (
         name,
         description,
-        id_user,
         id_departement
     )
     VALUES (
         'Support - DEMO',
         'Équipe fictive de support technique',
-        v_user_ids[3],
         v_support_department_id
     )
     RETURNING id_team INTO v_support_team_id;
+
+    INSERT INTO public.team_manager (id_team, id_user)
+    VALUES (v_support_team_id, v_user_ids[3]);
 
     -- Les managers sont également membres de leur équipe.
     -- L'administrateur reste hors équipe.

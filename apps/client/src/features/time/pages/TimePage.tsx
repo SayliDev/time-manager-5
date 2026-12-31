@@ -6,6 +6,7 @@ import { EntriesTable } from '@/features/time/components/EntriesTable';
 import { WEEKLY_TARGET_HOURS } from '@/features/time/constants/weeklyRows';
 import { useTimeEntries } from '@/features/time/hooks/useTimeEntries';
 import { useTimeSummary } from '@/features/time/hooks/useTimeSummary';
+import { useTeams } from '@/features/teams/hooks/useTeams';
 import { useUsers } from '@/features/users/hooks/useUsers';
 import { fullName, isManagerRole } from '@/features/users/lib/names';
 import { ChartSkeleton } from '@/shared/charts/ChartSkeleton';
@@ -79,10 +80,17 @@ export function TimePage() {
   });
 
   const { data: currentUser } = useCurrentUser();
-  const { data: users = [], isPending: usersLoading } = useUsers();
+  const { data: directory = [], isPending: usersLoading } = useUsers();
   // Un employé ne consulte que ses propres pointages.
   const canPickEmployee = currentUser ? isManagerRole(currentUser.role) : false;
-  const selectedId = (canPickEmployee ? pickedId : null) ?? currentUser?.id;
+  const { data: teams = [], isLoading: teamsLoading } = useTeams(canPickEmployee);
+  const memberIds = new Set(teams.flatMap((team) => team.memberIds));
+  const users = canPickEmployee
+    ? directory.filter((user) => memberIds.has(user.id))
+    : currentUser ? [currentUser] : [];
+  const selectedId = canPickEmployee
+    ? (pickedId && users.some((user) => user.id === pickedId) ? pickedId : users[0]?.id)
+    : currentUser?.id;
   const entriesQuery = useTimeEntries(selectedId, period.from, period.to);
   const dailyQuery = useDaily(selectedId, period.from, period.to);
   const weeklyQuery = useWeekly(selectedId, period.from, period.to);
@@ -123,7 +131,7 @@ export function TimePage() {
           <Select
             className='w-full md:w-64'
             fullWidth
-            isDisabled={usersLoading || !canPickEmployee}
+            isDisabled={usersLoading || teamsLoading || !canPickEmployee || users.length === 0}
             value={selectedId ?? null}
             variant='secondary'
             onChange={(key) => setPickedId(String(key))}

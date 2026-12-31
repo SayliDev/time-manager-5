@@ -9,8 +9,9 @@ import {
 } from '@heroui/react';
 import { useNavigate } from 'react-router-dom';
 import { appPath } from '@/features/widgets/layout/nav';
-import { getTeam } from '@/data/mock';
-import { useTimeEntries, useUserHours } from '@/data/mockQueries';
+import { useTeams } from '@/features/teams/hooks/useTeams';
+import { useDaily } from '@/features/dashboard/hooks/useDaily';
+import { useTimeEntries } from '@/features/time/hooks/useTimeEntries';
 import { fullName } from '@/features/users/lib/names';
 import type { User } from '@/features/users/types';
 import { ChartSkeleton } from '@/shared/charts/ChartSkeleton';
@@ -46,9 +47,15 @@ export function EmployeeDrawer({
   onEdit,
 }: EmployeeDrawerProps) {
   const navigate = useNavigate();
-  const team = getTeam(user?.teamId);
-  const hours = useUserHours(user?.id);
-  const entries = useTimeEntries(user?.id);
+  const { data: teams = [] } = useTeams();
+  const team = teams.find((item) => item.id === user?.teamId);
+  const today = new Date();
+  const fromDate = new Date(today);
+  fromDate.setDate(today.getDate() - 6);
+  const from = fromDate.toISOString().slice(0, 10);
+  const to = today.toISOString().slice(0, 10);
+  const hours = useDaily(user?.id, from, to);
+  const entries = useTimeEntries(user?.id, from, to);
   const hoursLoading = hours.isPending || hours.isPlaceholderData;
   const entriesLoading = entries.isPending || entries.isPlaceholderData;
   const weeklyHours = user?.weeklyHours ?? null;

@@ -11,7 +11,7 @@ import { fullName, initials } from '@/features/users/lib/names';
 
 export { fullName, initials };
 
-type DemoUser = Omit<User, 'createdAt' | 'deactivatedAt'>;
+type DemoUser = Omit<User, 'createdAt' | 'deactivatedAt' | 'contractHours'>;
 
 const demoUsers: DemoUser[] = [
   {
@@ -162,6 +162,7 @@ const demoUsers: DemoUser[] = [
 
 export const users: User[] = demoUsers.map((user) => ({
   ...user,
+  contractHours: 35,
   createdAt: null,
   deactivatedAt: null,
 }));
@@ -171,7 +172,9 @@ export const teams: Team[] = [
     id: 't1',
     name: 'Ressources humaines',
     description: 'Recrutement, paie et vie au travail.',
-    managerId: 'u1',
+    managerIds: ['u1'],
+    departmentId: '1',
+    departmentName: 'Ressources humaines',
     memberIds: ['u1', 'u2', 'u3'],
     avgWeeklyHours: 37.3,
     attendanceRate: 94,
@@ -180,7 +183,9 @@ export const teams: Team[] = [
     id: 't2',
     name: 'Finance',
     description: 'Comptabilité, trésorerie et contrôle de gestion.',
-    managerId: 'u1',
+    managerIds: ['u1'],
+    departmentId: '2',
+    departmentName: 'Finance',
     memberIds: ['u4', 'u5', 'u6'],
     avgWeeklyHours: 31.7,
     attendanceRate: 82,
@@ -189,7 +194,9 @@ export const teams: Team[] = [
     id: 't3',
     name: 'IT & Produit',
     description: 'Développement, infrastructure et support interne.',
-    managerId: 'u7',
+    managerIds: ['u7'],
+    departmentId: '1',
+    departmentName: 'Ressources humaines',
     memberIds: ['u7', 'u8', 'u9'],
     avgWeeklyHours: 37.7,
     attendanceRate: 96,
@@ -198,7 +205,9 @@ export const teams: Team[] = [
     id: 't4',
     name: 'Opérations',
     description: 'Logistique, approvisionnement et service client.',
-    managerId: 'u12',
+    managerIds: ['u12'],
+    departmentId: '2',
+    departmentName: 'Finance',
     memberIds: ['u10', 'u11', 'u12'],
     avgWeeklyHours: 34.8,
     attendanceRate: 88,

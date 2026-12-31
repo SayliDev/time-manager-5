@@ -15,33 +15,99 @@ import {
   TextField,
 } from '@heroui/react';
 import { sileo } from 'sileo';
-import { fullName, users } from '@/data/mock';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { fullName } from '@/features/users/lib/names';
 import type { Team } from '@/features/teams/types';
+import { useUsers, useTeamCandidates } from '@/features/users/hooks/useUsers';
+import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
+import { fetchDepartments, type CreateTeamInput } from '@/features/teams/api/teamsApi';
+import { ApiError } from '@/shared/api/client';
 
 interface TeamFormModalProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   team?: Team | null;
+  onCreate?: (team: CreateTeamInput) => Promise<void>;
+  onUpdate?: (teamId: string, team: CreateTeamInput) => Promise<void>;
 }
 
 const FORM_ID = 'team-form';
-const managers = users.filter((u) => u.role === 'manager');
-
 export function TeamFormModal({
   isOpen,
   onOpenChange,
   team,
+  onCreate,
+  onUpdate,
 }: TeamFormModalProps) {
   const isEdit = Boolean(team);
+  const [nameError, setNameError] = useState('');
+  const { data: users = [] } = useUsers();
+  const { data: currentUser } = useCurrentUser();
+  const { data: memberCandidates = [] } = useTeamCandidates(
+    isEdit ? 'update' : 'creation',
+    team?.id,
+  );
+  const { data: departments = [] } = useQuery({
+    queryKey: ['departments'],
+    queryFn: fetchDepartments,
+  });
+  const managers = users.filter(
+    (user) =>
+      user.role === 'manager' &&
+      (currentUser?.role !== 'manager' || user.id === currentUser.id),
+  );
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const name = new FormData(e.currentTarget).get('name');
-    sileo.success({
-      title: isEdit ? 'Équipe mise à jour' : 'Équipe créée',
-      description: `« ${name} » a été enregistrée.`,
-    });
-    onOpenChange(false);
+    const formData = new FormData(e.currentTarget);
+    const name = String(formData.get('name') ?? '').trim();
+    const description = String(formData.get('description') ?? '').trim();
+    const selectedManagerIds = formData.getAll('managers').map(String);
+    const departmentId = String(formData.get('departmentId') ?? '');
+    const memberIds = formData.getAll('members').map(String);
+    setNameError('');
+    try {
+      if (selectedManagerIds.length === 0) {
+        throw new Error('Choisissez au moins un manager.');
+      }
+      if (
+        currentUser?.role === 'manager' &&
+        currentUser.id &&
+        !selectedManagerIds.includes(currentUser.id)
+      ) {
+        throw new Error('Vous devez faire partie des managers.');
+      }
+      const input = {
+        name,
+        description,
+        managerIds: selectedManagerIds,
+        memberIds,
+        departmentId,
+      };
+      if (isEdit && team) await onUpdate?.(team.id, input);
+      else await onCreate?.(input);
+      sileo.success({
+        title: isEdit ? 'Équipe mise à jour' : 'Équipe créée',
+        description: `« ${name} » a été enregistrée.`,
+      });
+      onOpenChange(false);
+    } catch (error) {
+      const duplicateName = error instanceof ApiError && error.status === 409;
+      const message =
+        error instanceof ApiError
+          ? error.detail
+          : error instanceof Error
+            ? error.message
+            : 'Une erreur est survenue.';
+      if (duplicateName) setNameError(message);
+      sileo.error({
+        title: duplicateName ? 'Nom d’équipe déjà utilisé' : 'Création impossible',
+        description: duplicateName
+          ? 'Choisissez un autre nom pour cette équipe.'
+          : message,
+      });
+    }
   };
 
   return (
@@ -57,8 +123,7 @@ export function TeamFormModal({
               {isEdit ? `Modifier « ${team?.name} »` : 'Créer une équipe'}
             </Modal.Heading>
             <p className='text-sm text-muted'>
-              Définissez le nom, le manager responsable et les membres de
-              l’équipe.
+              Définissez le nom, les managers et les membres de l’équipe.
             </p>
           </Modal.Header>
 
@@ -75,8 +140,16 @@ export function TeamFormModal({
                 variant='secondary'
               >
                 <Label>Nom de l’équipe</Label>
-                <Input placeholder='Ex. Service client' />
+                <Input
+                  placeholder='Ex. Service client'
+                  onChange={() => setNameError('')}
+                />
                 <FieldError />
+                {nameError ? (
+                  <p className='text-sm text-danger' role='alert'>
+                    {nameError}
+                  </p>
+                ) : null}
               </TextField>
 
               <TextField
@@ -91,28 +164,64 @@ export function TeamFormModal({
                 />
               </TextField>
 
+              {currentUser?.role === 'manager' ? (
+                <div className='flex flex-col gap-2'>
+                  <Label>Manager</Label>
+                  <p className='rounded-lg border border-separator p-3 text-sm'>
+                    {fullName(currentUser)}
+                  </p>
+                  <input
+                    name='managers'
+                    type='hidden'
+                    value={currentUser.id}
+                  />
+                </div>
+              ) : (
+                <CheckboxGroup
+                  defaultValue={team?.managerIds ?? []}
+                  name='managers'
+                >
+                  <Label>Managers</Label>
+                  <Description>
+                    Une équipe peut avoir plusieurs managers.
+                  </Description>
+                  <div className='grid max-h-48 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-separator p-3 sm:grid-cols-2'>
+                    {managers.map((manager) => (
+                      <Checkbox key={manager.id} value={manager.id}>
+                        <Checkbox.Content>
+                          <Checkbox.Control>
+                            <Checkbox.Indicator />
+                          </Checkbox.Control>
+                          {fullName(manager)}
+                        </Checkbox.Content>
+                      </Checkbox>
+                    ))}
+                  </div>
+                </CheckboxGroup>
+              )}
+
               <Select
                 isRequired
-                defaultValue={team?.managerId}
+                defaultValue={team?.departmentId ?? departments[0]?.id}
                 fullWidth
-                name='managerId'
-                placeholder='Choisir un manager'
+                name='departmentId'
+                placeholder='Choisir un département'
                 variant='secondary'
               >
-                <Label>Manager</Label>
+                <Label>Département</Label>
                 <Select.Trigger>
                   <Select.Value />
                   <Select.Indicator />
                 </Select.Trigger>
                 <Select.Popover>
                   <ListBox>
-                    {managers.map((m) => (
+                    {departments.map((department) => (
                       <ListBox.Item
-                        id={m.id}
-                        key={m.id}
-                        textValue={fullName(m)}
+                        id={department.id}
+                        key={department.id}
+                        textValue={department.name}
                       >
-                        {fullName(m)}
+                        {department.name}
                         <ListBox.ItemIndicator />
                       </ListBox.Item>
                     ))}
@@ -129,16 +238,16 @@ export function TeamFormModal({
                   Sélectionnez les collaborateurs de cette équipe.
                 </Description>
                 <div className='grid max-h-48 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-separator p-3 sm:grid-cols-2'>
-                  {users.map((u) => (
-                    <Checkbox key={u.id} value={u.id}>
-                      <Checkbox.Content>
-                        <Checkbox.Control>
-                          <Checkbox.Indicator />
-                        </Checkbox.Control>
-                        {fullName(u)}
-                      </Checkbox.Content>
-                    </Checkbox>
-                  ))}
+                  {memberCandidates.map((u) => (
+                      <Checkbox key={u.id} value={u.id}>
+                        <Checkbox.Content>
+                          <Checkbox.Control>
+                            <Checkbox.Indicator />
+                          </Checkbox.Control>
+                          {fullName(u)}
+                        </Checkbox.Content>
+                      </Checkbox>
+                    ))}
                 </div>
               </CheckboxGroup>
             </Form>
